@@ -14,6 +14,7 @@
     "format:check": "gts lint '**/*.{js,mjs,jsx,ts,tsx}'",
     "format:fix": "gts fix '**/*.{js,mjs,jsx,ts,tsx}'",
     "typecheck": "tsc --build && corepack pnpm --filter @chronostasis/web typecheck",
+    "typecheck:deployment": "vitest run scripts/function-typecheck.test.ts",
     "test:unit": "vitest run",
     "test:hooks": "node scripts/test-hooks.mjs",
     "test:e2e": "node scripts/run-e2e.mjs",

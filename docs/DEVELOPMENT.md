@@ -77,7 +77,7 @@ Vercel's `ignoreCommand` skips automatic Preview deployments for the `integratio
 
 Use Clerk development keys in Vercel's Preview environment and production keys in Production. Keep `CLERK_AUTHORIZED_PARTIES` explicit locally and in Production; remove its Preview environment value. The API builds Preview's allowlist from the exact deployment and branch origins supplied by Vercel's `VERCEL_URL` and `VERCEL_BRANCH_URL`, so each ticket branch can use its generated URL without manually editing environment variables. Enable Vercel system environment variables in the project settings. Use a Clerk Development account for both local and Preview testing; it is separate from Production users.
 
-The hosted runner uses the same serverless function typecheck as `pnpm typecheck`, then the ordinary app build. No laptop migration command or hosted database credential is required. Feature Previews and the explicit Integration deployment share the same persistent database, so test risky migrations on an isolated Neon branch before preparing Integration.
+The hosted runner uses the same serverless function typecheck as `pnpm typecheck`, then `pnpm typecheck:deployment` to compile all API entrypoints with Vercel’s raw-config defaulting order, then the ordinary app build. No laptop migration command or hosted database credential is required. Feature Previews and the explicit Integration deployment share the same persistent database, so test risky migrations on an isolated Neon branch before preparing Integration.
 
 ## Sync development
 
@@ -98,7 +98,7 @@ pnpm format:check
 pnpm format:fix
 ```
 
-`pnpm lint` runs ESLint without fixing files. The ESLint config includes GTS, strict type-aware TypeScript checks, React Hooks checks, and browser/server import boundaries. `pnpm typecheck` runs TypeScript project checks. The GTS pre-commit hook checks staged files; to run it manually across the repository, use `pre-commit run --all-files`.
+`pnpm lint` runs ESLint without fixing files. The ESLint config includes GTS, strict type-aware TypeScript checks, React Hooks checks, and browser/server import boundaries. `pnpm typecheck` runs TypeScript project checks. `pnpm typecheck:deployment` runs the compiler regression against all API entrypoints under Vercel’s raw-config defaults; it is a named `verify:all` gate and runs before database preparation in the hosted build. It checks local source without hosted credentials or database access. The GTS pre-commit hook checks staged files; to run it manually across the repository, use `pre-commit run --all-files`.
 
 The full PR gate is:
 
@@ -106,9 +106,9 @@ The full PR gate is:
 pnpm verify:all
 ```
 
-It runs GTS formatting, lint, typecheck, unit tests, PostgreSQL integration tests, hook tests, authenticated Playwright E2E, and the production build in order. It stops at the first failure and names the check. Integration and E2E need Docker. Authenticated E2E also requires Clerk development settings and a dedicated test account in `.env`; see `.env.example` for the required variable names. `pnpm test:e2e:signed-out` checks only public routes and does not replace the authenticated suite.
+It runs GTS formatting, lint, typecheck, deployment function typecheck, unit tests, PostgreSQL integration tests, hook tests, authenticated Playwright E2E, and the production build in order. It stops at the first failure and names the check. Integration and E2E need Docker. Authenticated E2E also requires Clerk development settings and a dedicated test account in `.env`; see `.env.example` for the required variable names. `pnpm test:e2e:signed-out` checks only public routes and does not replace the authenticated suite.
 
-The underlying focused commands are `pnpm lint`, `pnpm typecheck`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:hooks`, `pnpm test:e2e`, and `pnpm build`. Run `pnpm format:check` as well when changing JavaScript or TypeScript. There is no Jenkins pipeline yet; a future pipeline can invoke `pnpm verify:all`.
+The underlying focused commands are `pnpm lint`, `pnpm typecheck`, `pnpm typecheck:deployment`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:hooks`, `pnpm test:e2e`, and `pnpm build`. Run `pnpm format:check` as well when changing JavaScript or TypeScript. There is no Jenkins pipeline yet; a future pipeline can invoke `pnpm verify:all`.
 
 ## Typical contribution flow
 

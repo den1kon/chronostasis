@@ -116,6 +116,8 @@ No CHR-22 hosted acceptance is implied by local tests or the historical hosted e
 
 ## Diagnostics and recovery
 
+Vercel's function compiler applies defaults to the raw `apps/web/tsconfig.json` before resolving `extends`. Keep `target`, `module`, `moduleResolution` and `strict` explicit there so inherited ES2023 and strict settings are not replaced by older defaults. `pnpm typecheck:deployment` compiles all function entrypoints under this defaulting order as a named `verify:all` gate and before hosted database preparation; the ordinary function typecheck alone does not reproduce it. A deployment can finish while the function compiler logs TypeScript diagnostics, so inspect the complete build log as well as the final status.
+
 | Symptom/stage | Check and action |
 | --- | --- |
 | `Deployment configuration failed` | Check Vercel/system metadata, complete Neon pairs, both direct-host markers, and stale unprefixed overrides. Configuration fails before child processes start. Never paste URL values into logs or tickets. |

@@ -79,6 +79,7 @@ describe('full verification runner', () => {
       'format:check',
       'lint',
       'typecheck',
+      'typecheck:deployment',
       'test:unit',
       'test:integration',
       'test:hooks',
@@ -103,9 +104,27 @@ describe('full verification runner', () => {
       'format:check',
       'lint',
       'typecheck',
+      'typecheck:deployment',
       'test:unit',
       'test:integration',
     ]);
+  });
+
+  it('stops before database checks when deployment compilation fails', () => {
+    const {bin, logPath} = fixture();
+    const result = spawnSync(process.execPath, [runnerPath], {
+      encoding: 'utf8',
+      env: {
+        PATH: bin,
+        VERIFY_LOG: logPath,
+        VERIFY_FAIL: 'typecheck:deployment',
+      },
+    });
+    expect(result.status).toBe(17);
+    expect(result.stderr).toContain(
+      '[verify:all] FAILED: deployment function typecheck',
+    );
+    expect(readFileSync(logPath, 'utf8')).not.toContain('test:integration');
   });
 
   it('names a process-spawn failure', () => {

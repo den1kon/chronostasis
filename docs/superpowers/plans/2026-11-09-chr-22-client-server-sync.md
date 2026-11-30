@@ -171,6 +171,19 @@ Unprefixed hook input: `harden sync lifecycle`
 
 ## Current handoff status
 
+### Deployment follow-up: preserve function compiler settings
+
+Prepared subject: `[CHR-22] fix function compilation`
+
+Unprefixed hook input: `fix function compilation`
+
+- [x] Reproduce the integration deployment's three TypeScript diagnostics using Vercel's raw-config defaulting order before inheritance.
+- [x] Declare ES2023, NodeNext and strict settings directly in the web root config; add a regression compiling all function entrypoints and update deployment documentation.
+- [x] Run focused regression, formatting, typecheck and full verification; leave this follow-up unstaged for user review.
+- [x] Obtain explicit review approval before staging or committing the deployment follow-up.
+
+The first deployment attempt failed during connection establishment at the configured five-second timeout, before migrations. An unchanged retry completed database preparation and deployment, consistent with a transient connection failure; its exact cause is not established. The retry exposed function compiler diagnostics that the ordinary local typecheck missed. This follow-up addresses that reproduced configuration mismatch; no hosted database or deployment settings were changed.
+
 The complete unstaged diff was reviewed and approved by the user. Implementation, tests and affected documentation have been committed in the five approved groups below. Both authorized substitute reviews have zero open findings. The full local gate passed again on the committed implementation with Node 24.20.0 and pnpm 10.34.7: 346 unit, 66 database, 38 hook and 28 browser tests, plus formatting, lint, typecheck and build. No required checks were skipped. The production build retains its non-failing chunk-size warning. The only subsequent change is this documentation evidence update. No push or PR is authorized. Explicit ticket-completion approval remains pending. Earlier execution entries below describe historical intermediate states.
 
 ## Approved final commit grouping
@@ -222,6 +235,8 @@ The user approved the full unstaged diff and requested split commits plus docume
 
 - Post-commit verification: `pnpm verify:all` exited 0 after all five implementation commits, with the same 346/66/38/28 test counts and all eight checks passing. The plan evidence was then folded into the last local task commit; no implementation changed. No ticket changes were pushed.
 
+- Deployment compiler follow-up evidence: the regression failed with the hosted diagnostics before the config fix and passed afterward. `pnpm verify:all` passed on Node 24.20.0/pnpm 10.34.7: 347 unit, 66 PostgreSQL, 38 hook and 28 Playwright tests, formatting, lint, typecheck and production build. Both authorized substitute follow-up reviews report no material findings. Hosted confirmation awaits a deployment containing this currently unstaged fix.
+
 ### Review follow-up: recover unavailable denial journals
 
 Prepared subject: `[CHR-22] fix denial recovery`
@@ -232,3 +247,16 @@ Unprefixed hook input: `fix denial recovery`
 - [x] After authenticated response persistence, retain engine-local recovery for unreadable storage or only the observed stale marker. Use unique denial markers; preserve fresh-engine denial, later denial and pending work. Update architecture.
 - [x] Run focused browser checks and `pnpm verify:all`; obtain authorized follow-up reviews.
 - [x] Obtain explicit review approval before staging or committing these new changes.
+
+### Verification follow-up: gate deployment compilation
+
+Prepared subject: `[CHR-22] gate function compilation`
+
+Unprefixed hook input: `gate function compilation`
+
+- [x] Pin the named check order and fail-fast behavior in verification/deployment runner tests; observe RED before wiring.
+- [x] Add `pnpm typecheck:deployment` to the local gate and hosted build before database preparation; reuse the all-entrypoint compiler regression without hosted credentials. Include the explicit compiler settings and regression from the still-unstaged deployment follow-up in this commit. Update affected developer/deployment docs.
+- [x] Run focused runner/compiler tests and full nine-check verification; obtain authorized follow-up reviews.
+- [x] Obtain explicit review approval before staging or committing these new changes.
+
+- Final denial/verification follow-up evidence: all four new native recovery cases failed before the fix, then all 26 native sync cases passed. Runner tests failed before the named gate was wired and passed afterward (16 focused tests). `pnpm verify:all` exited 0 with all nine checks: GTS formatting, lint, project typecheck, deployment function typecheck, 349 unit tests, 66 PostgreSQL tests, 38 hook tests, 32 Playwright tests and production build. No required checks skipped. Both authorized substitute reviews have zero open findings. After recursive entrypoint discovery was added, the compiler gate rejected a temporary nested function type error and passed after that fixture was removed. Only documentation evidence changed afterward. This follow-up remains unstaged pending user review; no new commit or deployment was made.

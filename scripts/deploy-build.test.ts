@@ -65,6 +65,7 @@ describe('runDeployment', () => {
       expect(result.status).toBe(0);
       expect(calls).toEqual([
         ['pnpm', '--filter', '@chronostasis/web', 'typecheck'],
+        ['pnpm', 'typecheck:deployment'],
         ['pnpm', 'build'],
       ]);
     },
@@ -85,6 +86,7 @@ describe('runDeployment', () => {
     expect(status).toBe(0);
     expect(calls.map(call => call.args)).toEqual([
       ['pnpm', '--filter', '@chronostasis/web', 'typecheck'],
+      ['pnpm', 'typecheck:deployment'],
       ['pnpm', 'build'],
     ]);
     expect(calls[0]?.options.cwd).toBe(calls[1]?.options.cwd);
@@ -117,12 +119,12 @@ describe('runDeployment', () => {
         },
       });
       expect(status).toBe(0);
-      expect(calls).toHaveLength(3);
-      expect(calls[2]?.args).toEqual(['pnpm', 'db:prepare']);
-      expect(calls[2]?.options.env['DATABASE_URL']).toBe(
+      expect(calls).toHaveLength(4);
+      expect(calls[3]?.args).toEqual(['pnpm', 'db:prepare']);
+      expect(calls[3]?.options.env['DATABASE_URL']).toBe(
         envValues['NEON_POSTGRES_URL'],
       );
-      expect(calls[2]?.options.env['MIGRATION_DATABASE_URL']).toBe(
+      expect(calls[3]?.options.env['MIGRATION_DATABASE_URL']).toBe(
         envValues['NEON_POSTGRES_URL_NON_POOLING'],
       );
     },
@@ -145,6 +147,7 @@ describe('runDeployment', () => {
     {failedStage: 0, expectedCalls: 1},
     {failedStage: 1, expectedCalls: 2},
     {failedStage: 2, expectedCalls: 3},
+    {failedStage: 3, expectedCalls: 4},
   ])(
     'stops after a failed child stage ($failedStage)',
     ({failedStage, expectedCalls}) => {
