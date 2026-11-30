@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
-import {UserSnapshotSchema} from '@chronostasis/contracts';
-import type {UserSnapshot} from '@chronostasis/contracts';
+import {UserSnapshotSchema} from '../../contracts/src/index.js';
+import type {UserSnapshot} from '../../contracts/src/index.js';
 import {eq, sql} from 'drizzle-orm';
 import type {AnyPgColumn} from 'drizzle-orm/pg-core';
 import type {Database} from './client.js';

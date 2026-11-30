@@ -3,12 +3,12 @@ import {
   isRarityEligibleForDuration,
   selectChestReward,
   SyncOperationSchema,
-} from '@chronostasis/contracts';
+} from '../../contracts/src/index.js';
 import type {
   OperationOutcome,
   SyncOperation,
   UserSnapshot,
-} from '@chronostasis/contracts';
+} from '../../contracts/src/index.js';
 import {and, eq, sql} from 'drizzle-orm';
 import type {Database} from './client.js';
 import {
