@@ -1,4 +1,4 @@
-import type {PublicUser} from '@chronostasis/contracts';
+import type {PublicUser} from '../../contracts/src/index.js';
 import {eq} from 'drizzle-orm';
 import type {Database} from './client.js';
 import {userItems, users} from './schema.js';
