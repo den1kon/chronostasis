@@ -221,3 +221,14 @@ The user approved the full unstaged diff and requested split commits plus docume
 - The user explicitly approved the unstaged review and authorized staging, split commits and documentation updates. Ticket-completion approval remains separate and pending. The final combined tree will run `pnpm verify:all` again after the five commits.
 
 - Post-commit verification: `pnpm verify:all` exited 0 after all five implementation commits, with the same 346/66/38/28 test counts and all eight checks passing. The plan evidence was then folded into the last local task commit; no implementation changed. No ticket changes were pushed.
+
+### Review follow-up: recover unavailable denial journals
+
+Prepared subject: `[CHR-22] fix denial recovery`
+
+Unprefixed hook input: `fix denial recovery`
+
+- [x] Reproduce denied recovery for full/unchanged GET, queued POST, unreadable Web Storage and blocked marker removal in native Chromium.
+- [x] After authenticated response persistence, retain engine-local recovery for unreadable storage or only the observed stale marker. Use unique denial markers; preserve fresh-engine denial, later denial and pending work. Update architecture.
+- [x] Run focused browser checks and `pnpm verify:all`; obtain authorized follow-up reviews.
+- [x] Obtain explicit review approval before staging or committing these new changes.
