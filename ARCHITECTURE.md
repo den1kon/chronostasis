@@ -1,6 +1,6 @@
 # Chronostasis architecture
 
-Updated: 2026-11-25.
+Updated: 2026-11-30.
 
 ## Scope and deployment status
 
@@ -79,7 +79,9 @@ Database pools are bounded. Hosted connections require certificate verification;
 
 ## Styling and mobile layout
 
-The web workspace registers the official Tailwind CSS Vite plugin. Components use Tailwind utilities; `apps/web/src/styles.css` imports Tailwind, defines shared `@theme` tokens, and contains document-level base styles. Vite generates styles in development and production builds. The signed-in routes adapt to narrow mobile screens. Focus displays the chest selector, balance, timer, pending actions, and latest reward. Inventory shows owned and provisional item copies with verification and sync labels. Durably queued operations drive provisional balances and items. Rejections remove provisional effects and display the server explanation.
+The web workspace registers the official Tailwind CSS Vite plugin. Components use Tailwind utilities; `apps/web/src/styles.css` imports Tailwind, defines shared `@theme` tokens, and contains document-level base styles. Vite generates styles in development and production builds. The signed-in routes adapt to narrow mobile screens. Focus displays the chest selector, balance, timer, pending actions, and latest reward. Durably queued operations drive provisional balances and items. Rejections remove provisional effects and display the server explanation.
+
+CHR-25 adds a deliberately plain test surface (semantic HTML, existing Tailwind tokens, no component library or artwork) over the same sync state. `AccountGate` renders a status strip on every protected route with connection state, coins, the number of queued changes and **Sync now**. Navigation links Focus (`/`), Chests (`/chests`), Inventory (`/inventory`), History (`/history`) and Sync (`/sync`); sign-in can return to any of them. Chests lists price, unlock state, a buy button and a drop table whose shares are relative to each item's rarity tier, matching the selector's rarity-first roll. Inventory shows a summary and one entry per owned or provisional copy with source and time. History combines canonical sessions, the running local timer, and queued offline claims and online starts. Sync is read-only: connection, snapshot revision and catalogue version, server coins versus coins after queued changes, the ordered outbox and recent outcomes. `apps/web/src/ui-model.ts` holds the pure display logic (formatters, summaries, drop shares, session, queue and outcome rows) with unit tests, so components stay presentational; no engine, API or database behaviour changed. Existing browser tests depend on exact texts and per-copy list items on Focus and Inventory, so new labels avoid repeating them.
 
 ## Verification and isolation
 
