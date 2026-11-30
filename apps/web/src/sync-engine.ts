@@ -83,23 +83,44 @@ export function createSyncEngine({
   let started = false;
   let denialAwaitingPersistence = false;
   const denialKey = name + ':auth-denied';
+  let journalRecovery: {marker: string | null} | undefined;
 
   // This independent marker contains only denial metadata. An unreadable
-  // journal cannot authorize displaying an old, unlocked IndexedDB record.
+  // journal requires authentication in this engine before displaying saved data.
   function journalDeniesAccess() {
     try {
-      return localStorage.getItem(denialKey) !== null;
-    } catch {
+      const marker = localStorage.getItem(denialKey);
+      if (marker === null || marker === journalRecovery?.marker) return false;
+      journalRecovery = undefined;
       return true;
+    } catch {
+      return journalRecovery === undefined;
     }
   }
   function setDenialJournal(locked: boolean) {
-    try {
-      if (locked) localStorage.setItem(denialKey, '1');
-      else localStorage.removeItem(denialKey);
-    } catch {
-      // IndexedDB, the in-memory latch and live-peer notification still apply.
+    if (locked) {
+      journalRecovery = undefined;
+      try {
+        localStorage.setItem(denialKey, crypto.randomUUID());
+      } catch {
+        // IndexedDB, the in-memory latch and live-peer notification still apply.
+      }
+      return;
     }
+    // A committed authenticated response supersedes only the marker observed
+    // here. Unique markers let a later denial invalidate this local recovery.
+    let marker: string | null = null;
+    try {
+      marker = localStorage.getItem(denialKey);
+    } catch {
+      // Successful authentication can recover an unreadable journal in memory.
+    }
+    try {
+      localStorage.removeItem(denialKey);
+    } catch {
+      // Remember the stale marker if storage is readable but removal is blocked.
+    }
+    journalRecovery = {marker};
   }
   let flight: Promise<void> | undefined;
   let enqueueGeneration = 0;

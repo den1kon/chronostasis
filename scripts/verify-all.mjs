@@ -6,6 +6,7 @@ const checks = [
   ['GTS formatting', 'format:check'],
   ['lint', 'lint'],
   ['type checking', 'typecheck'],
+  ['deployment function typecheck', 'typecheck:deployment'],
   ['unit tests', 'test:unit'],
   ['database integration tests', 'test:integration'],
   ['Git hook tests', 'test:hooks'],

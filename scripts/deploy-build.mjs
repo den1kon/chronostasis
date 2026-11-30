@@ -32,6 +32,10 @@ export function runDeployment({env, run = runChild}) {
       name: 'web function typecheck',
       args: ['pnpm', '--filter', '@chronostasis/web', 'typecheck'],
     },
+    {
+      name: 'deployment function typecheck',
+      args: ['pnpm', 'typecheck:deployment'],
+    },
     {name: 'application build', args: ['pnpm', 'build']},
   ];
   if (deployment.prepareDatabase) {

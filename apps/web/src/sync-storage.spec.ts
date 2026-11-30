@@ -833,6 +833,122 @@ test('a failed auth-lock write hides saved progress from live and fresh offline 
   expect(uploaded).toEqual([op]);
 });
 
+for (const [responseKind, unavailable] of [
+  ['snapshot', 'all'],
+  ['unchanged', 'all'],
+  ['post', 'all'],
+  ['snapshot', 'remove'],
+] as const) {
+  test(`authenticated ${responseKind} recovers with ${unavailable} denial journal access blocked`, async ({
+    context,
+    page,
+  }) => {
+    let status = 200;
+    let recovering = false;
+    await context.route('**/api/sync*', route => {
+      if (status !== 200) return route.fulfill({status});
+      if (route.request().method() === 'GET')
+        return route.fulfill({
+          json:
+            recovering && responseKind === 'unchanged'
+              ? {
+                  unchanged: true,
+                  revision: snapshot.revision,
+                  catalogueVersion: snapshot.catalogueVersion,
+                }
+              : {unchanged: false, snapshot},
+        });
+      const {operations} = route.request().postDataJSON() as {
+        operations: SyncOperation[];
+      };
+      return route.fulfill({
+        json: {
+          snapshot,
+          outcomes: operations.map(op => ({
+            type: op.type,
+            operationId: op.operationId,
+            status: 'accepted',
+          })),
+        },
+      });
+    });
+    await openPage(page);
+    const engine = await engineFor(page);
+    if (responseKind === 'post') {
+      status = 503;
+      await engine.evaluate(e => e.sync());
+      await engine.evaluate((e, op) => e.submitOperation(op), buy());
+    }
+    await page.evaluate(mode => {
+      if (mode === 'all') {
+        Object.defineProperty(window, 'localStorage', {
+          get: () => {
+            throw new DOMException('Storage blocked', 'SecurityError');
+          },
+        });
+      } else {
+        Storage.prototype.removeItem = () => {
+          throw new DOMException('Storage blocked', 'SecurityError');
+        };
+      }
+    }, unavailable);
+    status = 401;
+    await engine.evaluate(e => e.sync());
+    expect(await engine.evaluate(e => e.getState())).toMatchObject({
+      unauthorized: true,
+      snapshot: null,
+    });
+    recovering = true;
+    status = 200;
+    await engine.evaluate(e => e.sync());
+    expect(await engine.evaluate(e => e.getState())).toMatchObject({
+      unauthorized: false,
+      snapshot,
+      pending: [],
+    });
+    await context.setOffline(true);
+    await engine.evaluate(e => {
+      window.dispatchEvent(new Event('focus'));
+      return e.sync();
+    });
+    await engine.evaluate((e, op) => e.submitOperation(op), buy());
+    expect(await engine.evaluate(e => e.getState().pending)).toHaveLength(1);
+
+    if (unavailable === 'remove') {
+      // Recovery must ignore only the stale marker, never a later denial.
+      await page.evaluate(() => {
+        localStorage.setItem(
+          'chronostasis-sync:user_a:auth-denied',
+          crypto.randomUUID(),
+        );
+      });
+      await engine.evaluate(e => e.sync());
+      expect(await engine.evaluate(e => e.getState().unauthorized)).toBe(true);
+    }
+
+    // A new engine has no authenticated recovery evidence, even in this page.
+    await engine.evaluate(e => {
+      e.dispose();
+    });
+    const fresh = await engineFor(page);
+    expect(await fresh.evaluate(e => e.getState())).toMatchObject({
+      unauthorized: true,
+      snapshot: null,
+    });
+    await context.setOffline(false);
+    await expect
+      .poll(() => fresh.evaluate(e => e.getState().unauthorized))
+      .toBe(false);
+    await fresh.evaluate(e => e.sync());
+    status = 401;
+    await fresh.evaluate(e => e.sync());
+    expect(await fresh.evaluate(e => e.getState())).toMatchObject({
+      unauthorized: true,
+      snapshot: null,
+    });
+  });
+}
+
 for (const [actor, method] of [
   ['reconnecting tab', 'GET'],
   ['offline peer', 'GET'],
