@@ -1,6 +1,6 @@
 # Chronostasis architecture
 
-Updated: 2026-11-25.
+Updated: 2026-11-30.
 
 ## Scope and deployment status
 
@@ -10,7 +10,7 @@ Chronostasis is a mobile-first focus app. A React client signs in with Clerk and
 
 The pnpm monorepo uses TypeScript, React, Vite, Tailwind CSS, Vercel Functions adapters, Neon-compatible PostgreSQL, Drizzle, Clerk, Vitest, Playwright, and Docker Compose.
 
-- `apps/web` contains the Vite React application, Clerk provider and auth routes, protected Focus and Inventory routes, typed API client, and thin Vercel Function entrypoints. `apps/web/server/api.ts` composes the server runtime for those entrypoints.
+- `apps/web` contains the Vite React application, Clerk provider and auth routes, protected Focus, Chests, Inventory, History and Sync routes, typed API client, and thin Vercel Function entrypoints. `apps/web/server/api.ts` composes the server runtime for those entrypoints.
 - `apps/api` is the local Node HTTP adapter. It loads local environment configuration and serves the same shared API handlers as the Vercel adapters.
 - `packages/api` owns server configuration, Clerk session verification, shared Web Request/Response handlers, database composition, and the Node/Vercel adapters.
 - `packages/contracts` defines browser-safe Zod request and response schemas, inferred types, and the shared reward selector.
@@ -79,7 +79,9 @@ Database pools are bounded. Hosted connections require certificate verification;
 
 ## Styling and mobile layout
 
-The web workspace registers the official Tailwind CSS Vite plugin. Components use Tailwind utilities; `apps/web/src/styles.css` imports Tailwind, defines shared `@theme` tokens, and contains document-level base styles. Vite generates styles in development and production builds. The signed-in routes adapt to narrow mobile screens. Focus displays the chest selector, balance, timer, pending actions, and latest reward. Inventory shows owned and provisional item copies with verification and sync labels. Durably queued operations drive provisional balances and items. Rejections remove provisional effects and display the server explanation.
+The web workspace registers the official Tailwind CSS Vite plugin. Components use Tailwind utilities; `apps/web/src/styles.css` imports Tailwind, defines shared `@theme` tokens, and contains document-level base styles. Vite generates styles in development and production builds. The signed-in routes adapt to narrow mobile screens. Focus displays the chest selector, balance, timer, pending actions, and latest reward. Durably queued operations drive provisional balances and items. Rejections remove provisional effects and display the server explanation.
+
+CHR-25 adds a deliberately plain test surface (semantic HTML, existing Tailwind tokens, no component library or artwork) over the same sync state. `AccountGate` renders a status strip on every protected route with connection state, coins, the number of queued changes and **Sync now**. Navigation links Focus (`/`), Chests (`/chests`), Inventory (`/inventory`), History (`/history`) and Sync (`/sync`); sign-in can return to any of them. Chests lists price, unlock state, a buy button and a drop table whose shares are relative to each item's rarity tier, matching the selector's rarity-first roll. Inventory shows a summary and one entry per owned or provisional copy with source and time. History combines canonical sessions, the running local timer, and queued offline claims and online starts. Sync is read-only: connection, snapshot revision and catalogue version, server coins versus coins after queued changes, the ordered outbox and recent outcomes. `apps/web/src/ui-model.ts` holds the pure display logic (formatters, summaries, drop shares, session, queue and outcome rows) with unit tests, so components stay presentational; no engine, API or database behaviour changed. Existing browser tests depend on exact texts and per-copy list items on Focus and Inventory, so new labels avoid repeating them.
 
 ## Verification and isolation
 
@@ -89,7 +91,7 @@ The staged-file pre-commit hook delegates to GTS through the repository's `.gith
 
 The focused root checks are `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm typecheck:deployment`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:hooks`, `pnpm test:e2e`, and `pnpm build`. `pnpm verify:all` runs the full set including GTS formatting.
 
-- Unit tests cover contracts, server configuration, authentication, request/response behavior, adapter parity, and frontend API/account states.
+- Unit tests cover contracts, server configuration, authentication, request/response behavior, adapter parity, frontend API/account states, and the page view models and pages.
 - Integration tests use a unique Compose project and isolated `chronostasis_test` database volume for real migrations, user upserts, and catalogue constraints. They clean up only their own resources and do not reset development data.
 - Hook tests use temporary repositories and exercise pre-commit setup and the ticket-prefix hook without creating test commits in Chronostasis.
 - Playwright runs native IndexedDB and cross-tab locking tests as well as signed-out and authenticated gameplay in Chromium at a 390-pixel viewport. The authenticated suite uses a dedicated Clerk development test user and requires the settings named by the E2E preflight. Each invocation creates and removes its own Compose project and database and dependency volumes. The elapsed-time fixture ages only the selected account's test timer in isolated storage. The normal authenticated claim API enforces server elapsed time and chooses the verified reward.

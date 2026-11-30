@@ -671,4 +671,57 @@ describe('gameplay', () => {
         .disabled,
     ).toBe(true);
   });
+
+  it('navigates between every protected page from the shell', async () => {
+    engineFixture({snapshot: account});
+    render(appAt());
+    await screen.findByText('Account ready');
+    for (const [link, heading] of [
+      ['Chests', 'Chests'],
+      ['History', 'Session history'],
+      ['Sync', 'Sync'],
+      ['Inventory', 'Your inventory'],
+      ['Focus', 'Make room for focus.'],
+    ] as const) {
+      await click(screen.getByRole('link', {name: link}));
+      expect(
+        screen.getByRole('heading', {level: 1, name: heading}),
+      ).toBeTruthy();
+    }
+  });
+
+  it('shows coins and queued changes in the status strip on every page', async () => {
+    const {update} = engineFixture({snapshot: account});
+    render(appAt('/chests'));
+    await screen.findByText('Account ready');
+    expect(screen.getByText('Coins:').textContent).toBe('Coins: 0');
+    expect(screen.queryByText(/waiting to sync/)).toBeNull();
+    update({
+      pending: [
+        {
+          type: 'buy_chest',
+          operationId: '33333333-3333-4333-8333-333333333333',
+          chestId: chest.id,
+        },
+      ],
+    });
+    expect(await screen.findByText('1 change waiting to sync')).toBeTruthy();
+  });
+
+  it('returns to any protected page after sign-in and ignores unknown targets', async () => {
+    engineFixture({snapshot: account});
+    render(appAt('/sign-in?returnTo=/chests'));
+    expect(
+      await screen.findByRole('heading', {level: 1, name: 'Chests'}),
+    ).toBeTruthy();
+    cleanup();
+    engineFixture({snapshot: account});
+    render(appAt('/sign-in?returnTo=https://example.com/'));
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Make room for focus.',
+      }),
+    ).toBeTruthy();
+  });
 });

@@ -1,7 +1,7 @@
 import {createContext, useContext} from 'react';
 import type {SyncEngine, SyncState} from './sync-engine';
 
-interface AccountSync {
+export interface AccountSync {
   engine: SyncEngine;
   state: SyncState & {
     snapshot: NonNullable<SyncState['snapshot']>;

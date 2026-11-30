@@ -1,4 +1,3 @@
-import type {SyncOperation} from '@chronostasis/contracts';
 import {
   useEffect,
   useEffectEvent,
@@ -9,6 +8,7 @@ import {
 import {buttonStyle, secondaryButtonStyle} from './gameplay-styles';
 import {SyncContext} from './sync-context';
 import {createSyncEngine, type SyncEngine} from './sync-engine';
+import {operationLabels} from './ui-model';
 
 interface ConnectionProps {
   userId: string;
@@ -16,14 +16,6 @@ interface ConnectionProps {
   signInAgain: () => Promise<void>;
   children: ReactNode;
 }
-
-const operationLabels: Record<SyncOperation['type'], string> = {
-  buy_chest: 'Chest purchase',
-  start_session: 'Session start',
-  claim_reward: 'Reward claim',
-  cancel_session: 'Session cancellation',
-  offline_session_claim: 'Offline reward',
-};
 
 const loading = (
   <p role="status" className="my-10 text-leaf">
@@ -139,6 +131,16 @@ function AccountView({
               ? 'Syncing…'
               : 'Account ready'}
         </p>
+        <p>
+          Coins: <span className="font-semibold">{view.coins}</span>
+        </p>
+        {state.pending.length > 0 && (
+          <p>
+            {state.pending.length === 1
+              ? '1 change waiting to sync'
+              : `${String(state.pending.length)} changes waiting to sync`}
+          </p>
+        )}
         <button
           type="button"
           className={secondaryButtonStyle}

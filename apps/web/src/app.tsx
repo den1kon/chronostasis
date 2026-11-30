@@ -17,9 +17,20 @@ import {
   useSearchParams,
 } from 'react-router';
 import {AccountGate} from './account-gate';
+import {ChestsView} from './chests-view';
 import {FocusGameplay} from './focus-gameplay';
+import {HistoryView} from './history-view';
 import {InventoryCollection} from './inventory-collection';
+import {SyncView} from './sync-view';
 
+// Paths that sign-in may return to; anything else falls back to Focus.
+const returnPaths = new Set([
+  '/',
+  '/inventory',
+  '/chests',
+  '/history',
+  '/sync',
+]);
 const linkStyle =
   'rounded-full px-4 py-2 text-sm font-semibold transition-colors hover:bg-parchment/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-leaf aria-[current=page]:bg-leaf aria-[current=page]:text-forest';
 function ProtectedShell() {
@@ -60,12 +71,21 @@ function ProtectedShell() {
           Chronostasis
         </NavLink>
         <div className="flex items-center gap-5">
-          <nav aria-label="Main navigation" className="flex gap-1">
+          <nav aria-label="Main navigation" className="flex flex-wrap gap-1">
             <NavLink to="/" end className={linkStyle}>
               Focus
             </NavLink>
+            <NavLink to="/chests" className={linkStyle}>
+              Chests
+            </NavLink>
             <NavLink to="/inventory" className={linkStyle}>
               Inventory
+            </NavLink>
+            <NavLink to="/history" className={linkStyle}>
+              History
+            </NavLink>
+            <NavLink to="/sync" className={linkStyle}>
+              Sync
             </NavLink>
           </nav>
           <UserButton />
@@ -116,10 +136,50 @@ function Inventory() {
     </>
   );
 }
+function Chests() {
+  return (
+    <>
+      <p className="mt-7 text-sm font-semibold tracking-[0.12em] text-leaf uppercase">
+        What might be inside
+      </p>
+      <h1 className="mt-4 text-[clamp(2.5rem,9vw,4.5rem)] leading-[1.1] font-bold tracking-tight">
+        Chests
+      </h1>
+      <ChestsView />
+    </>
+  );
+}
+function History() {
+  return (
+    <>
+      <p className="mt-7 text-sm font-semibold tracking-[0.12em] text-leaf uppercase">
+        Moments so far
+      </p>
+      <h1 className="mt-4 text-[clamp(2.5rem,9vw,4.5rem)] leading-[1.1] font-bold tracking-tight">
+        Session history
+      </h1>
+      <HistoryView />
+    </>
+  );
+}
+function SyncDiagnostics() {
+  return (
+    <>
+      <p className="mt-7 text-sm font-semibold tracking-[0.12em] text-leaf uppercase">
+        Behind the scenes
+      </p>
+      <h1 className="mt-4 text-[clamp(2.5rem,9vw,4.5rem)] leading-[1.1] font-bold tracking-tight">
+        Sync
+      </h1>
+      <SyncView />
+    </>
+  );
+}
 function AuthPage({signUp = false}: {signUp?: boolean}) {
   const {isLoaded, isSignedIn} = useAuth();
   const [params] = useSearchParams();
-  const returnTo = params.get('returnTo') === '/inventory' ? '/inventory' : '/';
+  const requested = params.get('returnTo') ?? '';
+  const returnTo = returnPaths.has(requested) ? requested : '/';
   if (!isLoaded)
     return (
       <p role="status" className="p-6">
@@ -203,7 +263,10 @@ export function App() {
         <Route path="/sign-up/*" element={<AuthPage signUp />} />
         <Route element={<ProtectedShell />}>
           <Route index element={<Focus />} />
+          <Route path="chests" element={<Chests />} />
           <Route path="inventory" element={<Inventory />} />
+          <Route path="history" element={<History />} />
+          <Route path="sync" element={<SyncDiagnostics />} />
         </Route>
         <Route
           path="*"

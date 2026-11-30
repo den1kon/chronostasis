@@ -4,7 +4,9 @@ Chronostasis is a mobile-first focus app. Sign in with Clerk, unlock a chest, an
 
 ## Focus and inventory
 
-New accounts start with zero coins and one verified Token of Creation. Unlock the free Basic chest from Focus, choose 15 to 180 minutes in five-minute increments, then start the timer. Claim your reward when the timer ends or cancel the session from Focus. Inventory shows the verification and sync status of each collected item.
+New accounts start with zero coins and one verified Token of Creation. Unlock the free Basic chest from Chests or Focus, choose 15 to 180 minutes in five-minute increments, then start the timer. Claim your reward when the timer ends or cancel the session from Focus. Inventory shows the verification and sync status of each collected item.
+
+The signed-in app has five plain pages for hands-on testing: **Focus** (start, claim or cancel a session), **Chests** (price, unlock state, buy button and drop table), **Inventory** (summary counts plus each copy's source and time), **History** (every session, including work still waiting to sync) and **Sync** (connection, revision, queued operations and the server's answers). Coins and the number of changes waiting to sync show at the top of every page. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#manual-ui-testing) for a step-by-step walkthrough.
 
 Mythic rewards require a planned focus session of at least one hour. A chest containing only Mythic rewards becomes available at 60 minutes. Shorter sessions can still use chests with other eligible rewards.
 

@@ -89,6 +89,30 @@ Basic chest is free and unlocked explicitly through the normal purchase operatio
 
 Exercise IndexedDB transactions and multi-tab locking in a real browser. Snapshot installation and outbox acknowledgements must commit together, and offline completion must enqueue its claim and clear its local running session together. Preserve queued actions during account switches without showing another account's cache. Offline use requires the application and Clerk identity to be available; a service worker and guaranteed cold offline startup are separate packaging work.
 
+## Manual UI testing
+
+The CHR-25 pages are plain semantic HTML with the shared Tailwind tokens, no component library and no artwork. They only read state from the sync engine, so they are a safe way to watch the CHR-22 mechanism work. Start the app with `docker compose up --build -d --wait`, sign in at [http://localhost:5173](http://localhost:5173), and use the navigation bar:
+
+| Page | What to check |
+| --- | --- |
+| Focus (`/`) | Choose a chest and duration, start, cancel or claim. The timer uses the persisted wall-clock deadline, so reloading keeps it. |
+| Chests (`/chests`) | Price, `Locked`/`Purchase pending`/`Unlocked`, the Buy button and each chest's drop table. Shares are relative to the item's rarity tier, not to the whole chest. |
+| Inventory (`/inventory`) | Summary counts, then one entry per copy with its source (account creation, focus reward, offline claim) and received time. |
+| History (`/history`) | Online and offline sessions, newest first. A queued offline claim or online start reads `Pending sync` until the server records the session (a queued start has no start time yet). |
+| Sync (`/sync`) | Online/offline, revision, shortened catalogue version, server coins versus coins after queued changes, the ordered outbox and recent server answers. |
+
+The top strip on every page shows coins and how many changes are waiting to sync. Its **Sync now** button runs a sync immediately.
+
+Walkthrough for the sync mechanism (use the browser's DevTools network panel to go offline):
+
+1. **Online baseline.** On Sync, note the revision and that the queue is empty. On Chests, buy the free Basic chest. The queue empties and the revision rises by one.
+2. **Offline purchase and session.** Go offline. The strip shows `Offline`. Start a 15-minute session on Focus; it runs as an offline session. Wait for the timer to finish (15 minutes at least) and claim the reward. History shows the session as `Pending sync`; Inventory shows the new copy as `Unverified` with `Pending sync`; Sync lists the queued `Offline reward`.
+3. **Reconnect.** Go online and press **Sync now**. The queue empties, the session becomes `Completed` on History, the copy stays `Unverified` (offline rewards never become verified), and Sync lists an `Accepted (unverified)` outcome with a higher revision.
+4. **Online session.** Start an online session, claim after the timer ends: the reward is `Verified` and Sync shows `Accepted`.
+5. **Rejection.** The UI blocks most invalid actions (unaffordable purchases, claims before the local deadline), so rejections are mainly covered by automated tests. By hand, set the device clock ahead, start an online session, claim it once the local timer ends: the server still enforces its own elapsed time, so it should answer `session_too_early` (retryable). Sync shows the `Rejected` outcome with its code and message and the claim stays in the queue until it is accepted or cancelled.
+
+Pages never write data themselves; Buy and the Focus controls submit the same queued operations as before. There is no offline toggle in the app, by design.
+
 ## Format, lint, and test
 
 GTS is authoritative for JavaScript and TypeScript formatting and general lint rules. Run its check or explicit autofix with:
