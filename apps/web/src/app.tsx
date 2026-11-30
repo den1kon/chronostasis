@@ -19,6 +19,7 @@ import {
 import {AccountGate} from './account-gate';
 import {ChestsView} from './chests-view';
 import {FocusGameplay} from './focus-gameplay';
+import {HistoryView} from './history-view';
 import {InventoryCollection} from './inventory-collection';
 
 // Paths that sign-in may return to; anything else falls back to Focus.
@@ -156,6 +157,7 @@ function History() {
       <h1 className="mt-4 text-[clamp(2.5rem,9vw,4.5rem)] leading-[1.1] font-bold tracking-tight">
         Session history
       </h1>
+      <HistoryView />
     </>
   );
 }
