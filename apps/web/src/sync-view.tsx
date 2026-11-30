@@ -33,6 +33,10 @@ export function SyncView() {
           rows={[
             ['Connection', state.online ? 'Online' : 'Offline'],
             ['Activity', state.syncing ? 'Syncing' : 'Idle'],
+            [
+              'Authorization',
+              state.unauthorized ? 'Unauthorized' : 'Authorized',
+            ],
             ['Last error', state.error ?? 'None'],
           ]}
         />
@@ -82,7 +86,7 @@ export function SyncView() {
           <ul aria-label="Recent outcomes" className="mt-3 space-y-1 text-sm">
             {results.map((row, index) => (
               <li key={row.operationId + String(index)}>
-                {`${row.label} — ${row.status}${row.code ? ` (${row.code})` : ''}${row.message ? `: ${row.message}` : ''}${row.retryable ? ' Will retry.' : ''}`}
+                {`${row.label} — ${row.status}${row.code ? ` (${row.code})` : ''}${row.message ? `: ${row.message}` : ''} · Retryable: ${row.retryable ? 'yes' : 'no'}`}
               </li>
             ))}
           </ul>

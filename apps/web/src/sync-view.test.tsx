@@ -25,6 +25,7 @@ describe('SyncView', () => {
     });
     expect(value('Connection')).toBe('Offline');
     expect(value('Activity')).toBe('Idle');
+    expect(value('Authorization')).toBe('Authorized');
     expect(value('Last error')).toBe('The server could not be reached.');
     expect(value('Revision')).toBe('7');
     expect(value('Catalogue version')).toBe('catalogue-ve…');
@@ -40,6 +41,11 @@ describe('SyncView', () => {
     expect(value('Connection')).toBe('Online');
     expect(value('Activity')).toBe('Syncing');
     expect(value('Last error')).toBe('None');
+  });
+
+  it('reports unauthorized state', () => {
+    renderPage(<SyncView />, {unauthorized: true});
+    expect(value('Authorization')).toBe('Unauthorized');
   });
 
   it('compares server coins with coins after queued changes', () => {
@@ -68,7 +74,7 @@ describe('SyncView', () => {
     ]);
   });
 
-  it('lists recent outcomes with their codes and retry hints', () => {
+  it('lists recent outcomes with their codes and explicit retryable values', () => {
     renderPage(<SyncView />, {
       outcomes: [
         {
@@ -93,8 +99,8 @@ describe('SyncView', () => {
         .getAllByRole('listitem')
         .map(entry => entry.textContent),
     ).toEqual([
-      'Chest purchase — Accepted',
-      'Reward claim — Rejected (session_too_early): The session is not finished yet. Will retry.',
+      'Chest purchase — Accepted · Retryable: no',
+      'Reward claim — Rejected (session_too_early): The session is not finished yet. · Retryable: yes',
     ]);
   });
 
