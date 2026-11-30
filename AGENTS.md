@@ -45,6 +45,9 @@
   task's planned commit.
 - A planned commit does not authorize staging or committing before the user
   confirms the unstaged review.
+- Commit each ticket's implementation plan and design spec on that ticket's
+  branch, under the ticket's ID. Do not leave them untracked or commit them
+  on another ticket's branch.
 
 ## Verification scope
 
