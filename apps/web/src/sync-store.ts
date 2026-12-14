@@ -11,7 +11,10 @@ export type OfflineSession = {
   chestId: string;
   plannedDurationSeconds: number;
   startedAt: string;
+  // ISO start of each pause; each lasts PAUSE_DURATION_SECONDS.
+  pauses: string[];
 };
+type StoredLocalSession = NonNullable<StoredState['localSession']>;
 export type StoredState = {
   authLocked: boolean;
   snapshot: UserSnapshot | null;
@@ -121,8 +124,25 @@ export async function openSyncStore(userId: string) {
       throw error;
     }
   }
+  // Snapshots cached before CHR-18 have no `sessionPauses`. The server may
+  // answer "unchanged" for them indefinitely, and no pause can predate the
+  // field, so an absent list means no pauses.
+  async function readSnapshot(state: IDBObjectStore) {
+    const cached = await readValue<
+      Omit<UserSnapshot, 'sessionPauses'> &
+        Partial<Pick<UserSnapshot, 'sessionPauses'>>
+    >(state, 'snapshot');
+    return cached && {...cached, sessionPauses: cached.sessionPauses ?? []};
+  }
+  // Timers saved before CHR-18 have no `pauses`; they were never paused.
+  async function readLocalSession(state: IDBObjectStore) {
+    const local = await readValue<
+      Omit<StoredLocalSession, 'pauses'> & {pauses?: string[]}
+    >(state, 'localSession');
+    return local && {...local, pauses: local.pauses ?? []};
+  }
   async function install(state: IDBObjectStore, snapshot: UserSnapshot) {
-    const cached = await readValue<UserSnapshot>(state, 'snapshot');
+    const cached = await readSnapshot(state);
     if (cached && cached.user.id !== snapshot.user.id)
       throw new Error('The server returned a different account.');
     if (!cached || snapshot.revision >= cached.revision)
@@ -139,9 +159,7 @@ export async function openSyncStore(userId: string) {
         await request(state.put(locked, 'authLocked'));
       }),
     loadCachedSnapshot: () =>
-      transaction('readonly', state =>
-        readValue<UserSnapshot>(state, 'snapshot'),
-      ),
+      transaction('readonly', state => readSnapshot(state)),
     saveSnapshot: (snapshot: UserSnapshot) =>
       transaction('readwrite', state => install(state, snapshot)),
     enqueueOperation: (op: SyncOperation) =>
@@ -160,12 +178,9 @@ export async function openSyncStore(userId: string) {
       transaction('readonly', async (state, outbox): Promise<StoredState> => {
         const [snapshot, pending, localSession, outcomes, authLocked] =
           await Promise.all([
-            readValue<UserSnapshot>(state, 'snapshot'),
+            readSnapshot(state),
             request(outbox.getAll()),
-            readValue<NonNullable<StoredState['localSession']>>(
-              state,
-              'localSession',
-            ),
+            readLocalSession(state),
             readValue<OperationOutcome[]>(state, 'outcomes'),
             readValue<boolean>(state, 'authLocked'),
           ]);
@@ -180,6 +195,20 @@ export async function openSyncStore(userId: string) {
     startLocalSession: (session: NonNullable<StoredState['localSession']>) =>
       transaction('readwrite', async state => {
         await request(state.add(session, 'localSession'));
+      }),
+    // Appends one pause to the running local timer in a single commit, so a
+    // second tab cannot pause a timer that was already replaced or finished.
+    pauseLocalSession: (sessionId: string, pausedAt: string) =>
+      transaction('readwrite', async state => {
+        const local = await readLocalSession(state);
+        if (local?.sessionId !== sessionId)
+          throw new Error('This timer is no longer running.');
+        await request(
+          state.put(
+            {...local, pauses: [...local.pauses, pausedAt]},
+            'localSession',
+          ),
+        );
       }),
     // A losing tab cannot finish a replacement timer. Clearing and (on
     // completion) enqueueing its stable item claim share a single commit.

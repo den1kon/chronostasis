@@ -66,6 +66,7 @@ describe('HistoryView', () => {
         chestId: 'basic-chest',
         plannedDurationSeconds: 1800,
         startedAt: '2026-01-04T10:00:00.000Z',
+        pauses: [],
       },
       pending: [
         {

@@ -242,6 +242,7 @@ describe('sessionRows', () => {
         chestId: 'basic-chest',
         plannedDurationSeconds: 1800,
         startedAt: '2026-01-04T10:00:00.000Z',
+        pauses: [],
       },
     });
     expect(
@@ -344,6 +345,7 @@ describe('queueRows and outcomeRows', () => {
       itemInstanceId: otherSessionId,
       itemId: 'rusty-key',
     },
+    {type: 'pause_session', operationId: opId, sessionId},
   ];
 
   it('numbers queued operations in order with readable details', () => {
@@ -377,6 +379,12 @@ describe('queueRows and outcomeRows', () => {
         operationId: opId,
         label: 'Offline reward',
         detail: 'Session 11111111 · item rusty-key',
+      },
+      {
+        position: 6,
+        operationId: opId,
+        label: 'Session pause',
+        detail: 'Session 11111111',
       },
     ]);
     expect(queueRows([])).toEqual([]);

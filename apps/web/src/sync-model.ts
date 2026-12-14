@@ -1,19 +1,18 @@
 import {
   MAX_SYNC_OPERATIONS,
+  type SessionPause,
   type SyncOperation,
   type UserSnapshot,
 } from '@chronostasis/contracts';
 
 export type ProjectedItem = UserSnapshot['items'][number] & {pending: boolean};
 
-// Both the display and offline completion count device sleep against this saved wall-clock deadline.
-export function sessionDeadlineMs(
-  session: Pick<
-    UserSnapshot['sessions'][number],
-    'startedAt' | 'plannedDurationSeconds'
-  >,
-) {
-  return Date.parse(session.startedAt) + session.plannedDurationSeconds * 1000;
+// Local timers store pause starts as strings; the shared timing helpers take
+// `{pausedAt}` records like the snapshot's `sessionPauses`.
+export function localPauses(session: {
+  pauses: readonly string[];
+}): SessionPause[] {
+  return session.pauses.map(pausedAt => ({pausedAt}));
 }
 
 // Count the exact UTF-8 envelope and separators used by postSyncOperations.

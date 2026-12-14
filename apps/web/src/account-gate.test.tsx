@@ -70,6 +70,7 @@ const account: NonNullable<SyncState['snapshot']> = {
     },
   ],
   sessions: [],
+  sessionPauses: [],
   userChests: [],
 };
 const unlock = {chestId: chest.id, unlockedAt: '2026-01-01T00:00:00.000Z'};
@@ -125,6 +126,9 @@ function engineFixture(initial: Partial<SyncState> = {}) {
       async () => {},
     ),
     cancelOfflineSession: vi.fn<SyncEngine['cancelOfflineSession']>(
+      async () => {},
+    ),
+    pauseOfflineSession: vi.fn<SyncEngine['pauseOfflineSession']>(
       async () => {},
     ),
   } satisfies SyncEngine;
@@ -184,6 +188,13 @@ afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
 });
+
+// Moves the duration dial with the keyboard, as a user without a pointer would.
+function setDuration(slider: HTMLElement, minutes: number) {
+  fireEvent.keyDown(slider, {key: 'Home'});
+  for (let value = 15; value < minutes; value += 5)
+    fireEvent.keyDown(slider, {key: 'ArrowRight'});
+}
 
 describe('account synchronization gate', () => {
   it('waits for the authenticated snapshot and exposes the creation token offline', async () => {
@@ -305,20 +316,20 @@ describe('gameplay', () => {
       const start = await screen.findByRole<HTMLButtonElement>('button', {
         name: 'Start focus',
       });
-      const duration = screen.getByLabelText('Duration');
-      fireEvent.change(duration, {target: {value: '55'}});
+      const duration = screen.getByRole('slider', {name: 'Duration'});
+      setDuration(duration, 55);
       expect(start.disabled).toBe(true);
       expect(
         screen.getByText(/Mythic rewards require at least 1 hour/i),
       ).toBeTruthy();
 
-      fireEvent.change(duration, {target: {value: '60'}});
+      setDuration(duration, 60);
       expect(start.disabled).toBe(false);
       expect(
         screen.queryByText(/Mythic rewards require at least 1 hour/i),
       ).toBeNull();
 
-      fireEvent.change(duration, {target: {value: '55'}});
+      setDuration(duration, 55);
       update({
         snapshot: {
           ...mythic,
@@ -355,9 +366,7 @@ describe('gameplay', () => {
     expect(screen.getByText('Purchase pending')).toBeTruthy();
     expect(start.disabled).toBe(true);
     update({pending: [], snapshot: {...account, userChests: [unlock]}});
-    fireEvent.change(screen.getByLabelText('Duration'), {
-      target: {value: '15'},
-    });
+    setDuration(screen.getByRole('slider', {name: 'Duration'}), 15);
     await click(start);
     const operation = engine.submitOperation.mock.calls[1]?.[0];
     expect(operation).toMatchObject({
@@ -398,6 +407,7 @@ describe('gameplay', () => {
         chestId: chest.id,
         plannedDurationSeconds: 900,
         startedAt: new Date().toISOString(),
+        pauses: [],
       },
     });
     render(appAt());
@@ -503,16 +513,14 @@ describe('gameplay', () => {
     });
     render(appAt());
     const start = await screen.findByRole('button', {name: 'Start focus'});
-    fireEvent.change(screen.getByLabelText('Duration'), {
-      target: {value: '15'},
-    });
+    setDuration(screen.getByRole('slider', {name: 'Duration'}), 15);
     await click(start);
     expect(engine.startOfflineSession).toHaveBeenCalledWith(chest.id, 900);
 
     update({
       snapshot: {...account, userChests: [unlock]},
       pending: [],
-      localSession: {...running, sessionId: running.id},
+      localSession: {...running, sessionId: running.id, pauses: []},
       online: true,
     });
     expect(screen.getByText('Offline session')).toBeTruthy();
@@ -558,6 +566,7 @@ describe('gameplay', () => {
         chestId: chest.id,
         plannedDurationSeconds: 900,
         startedAt: offlineClaim.startedAt,
+        pauses: [],
       },
       pending: [earlierClaim],
       snapshot: {

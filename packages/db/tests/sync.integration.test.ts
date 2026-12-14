@@ -10,6 +10,7 @@ import {migrateDatabase} from '../src/migrations';
 import {
   chestItems,
   chests,
+  focusSessionPauses,
   focusSessions,
   items,
   userChests,
@@ -39,6 +40,8 @@ const claim = (sessionId: string) =>
   ({operationId: randomUUID(), type: 'claim_reward', sessionId}) as const;
 const cancel = (sessionId: string) =>
   ({operationId: randomUUID(), type: 'cancel_session', sessionId}) as const;
+const pause = (sessionId: string) =>
+  ({operationId: randomUUID(), type: 'pause_session', sessionId}) as const;
 const offline = (chestId = basic) =>
   ({
     ...start(chestId),
@@ -59,6 +62,29 @@ async function account() {
     apply: (op: SyncOperation) => sync.processOperation(subject, op),
     snapshot: () => sync.getSnapshot(subject),
   };
+}
+
+async function pauseRows(sessionId: string) {
+  return database.orm
+    .select()
+    .from(focusSessionPauses)
+    .where(eq(focusSessionPauses.sessionId, sessionId));
+}
+
+// Moves the session start (and its pauses) back, as if time had passed.
+async function age(sessionId: string, seconds: number) {
+  await database.orm
+    .update(focusSessions)
+    .set({startedAt: sql`clock_timestamp() - ${seconds} * interval '1 second'`})
+    .where(eq(focusSessions.id, sessionId));
+}
+
+async function runningSession() {
+  const user = await account();
+  await user.apply(buy());
+  const op = start();
+  expect(await user.apply(op)).toMatchObject({status: 'accepted'});
+  return {user, sessionId: op.sessionId};
 }
 
 async function chest(price: number) {
@@ -598,4 +624,123 @@ it('hashes public catalogue prices, eligibility and weights deterministically, i
     .where(eq(chestItems.chestId, id));
   expect(await version()).not.toBe(eligible);
   expect((await user.snapshot()).revision).toBe(0);
+});
+
+it('accepts a pause on a running session and lists it in the snapshot', async () => {
+  const {user, sessionId} = await runningSession();
+  const op = pause(sessionId);
+  expect(await user.apply(op)).toMatchObject({
+    status: 'accepted',
+    retryable: false,
+  });
+  const rows = await pauseRows(sessionId);
+  expect(rows).toHaveLength(1);
+  const state = await user.snapshot();
+  expect(UserSnapshotSchema.parse(state)).toEqual(state);
+  expect(state).toMatchObject({
+    revision: 3,
+    sessionPauses: [{sessionId}],
+  });
+});
+
+it('returns already_processed for a replayed pause, even after it ended', async () => {
+  const {user, sessionId} = await runningSession();
+  const op = pause(sessionId);
+  await user.apply(op);
+  expect(await user.apply(op)).toMatchObject({status: 'already_processed'});
+  await database.orm
+    .update(focusSessionPauses)
+    .set({pausedAt: sql`clock_timestamp() - interval '301 seconds'`})
+    .where(eq(focusSessionPauses.sessionId, sessionId));
+  expect(await user.apply(op)).toMatchObject({status: 'already_processed'});
+  expect(await pauseRows(sessionId)).toHaveLength(1);
+  expect((await user.snapshot()).revision).toBe(3);
+});
+
+it('rejects a second pause while paused', async () => {
+  const {user, sessionId} = await runningSession();
+  await user.apply(pause(sessionId));
+  expect(await user.apply(pause(sessionId))).toMatchObject({
+    status: 'rejected',
+    code: 'session_already_paused',
+    retryable: false,
+  });
+  expect(await pauseRows(sessionId)).toHaveLength(1);
+});
+
+it('accepts a new pause after the previous one ends', async () => {
+  const {user, sessionId} = await runningSession();
+  await user.apply(pause(sessionId));
+  await database.orm
+    .update(focusSessionPauses)
+    .set({pausedAt: sql`clock_timestamp() - interval '301 seconds'`})
+    .where(eq(focusSessionPauses.sessionId, sessionId));
+  expect(await user.apply(pause(sessionId))).toMatchObject({
+    status: 'accepted',
+  });
+  expect(await pauseRows(sessionId)).toHaveLength(2);
+});
+
+it('rejects pausing a cancelled, unknown or foreign session', async () => {
+  const {user, sessionId} = await runningSession();
+  const other = await account();
+  expect(await other.apply(pause(sessionId))).toMatchObject({
+    status: 'rejected',
+    code: 'session_not_running',
+    retryable: false,
+  });
+  expect(await user.apply(pause(randomUUID()))).toMatchObject({
+    status: 'rejected',
+    code: 'session_not_running',
+  });
+  await user.apply(cancel(sessionId));
+  expect(await user.apply(pause(sessionId))).toMatchObject({
+    status: 'rejected',
+    code: 'session_not_running',
+  });
+  expect(await pauseRows(sessionId)).toHaveLength(0);
+});
+
+it('rejects pausing a completed offline session', async () => {
+  const user = await account();
+  await user.apply(buy());
+  const op = offline();
+  await user.apply(op);
+  expect(await user.apply(pause(op.sessionId))).toMatchObject({
+    status: 'rejected',
+    code: 'session_not_running',
+  });
+});
+
+it('rejects a pause at or after the deadline', async () => {
+  const {user, sessionId} = await runningSession();
+  await age(sessionId, 900);
+  expect(await user.apply(pause(sessionId))).toMatchObject({
+    status: 'rejected',
+    code: 'session_finished',
+    retryable: false,
+  });
+  expect(await pauseRows(sessionId)).toHaveLength(0);
+});
+
+it('delays claim readiness by the pause length', async () => {
+  const {user, sessionId} = await runningSession();
+  await user.apply(pause(sessionId));
+  await age(sessionId, 901);
+  expect(await user.apply(claim(sessionId))).toMatchObject({
+    status: 'rejected',
+    code: 'session_too_early',
+    retryable: true,
+  });
+  await age(sessionId, 1201);
+  expect(await user.apply(claim(sessionId))).toMatchObject({
+    status: 'accepted',
+  });
+});
+
+it('deletes pauses with their session', async () => {
+  const {user, sessionId} = await runningSession();
+  await user.apply(pause(sessionId));
+  await database.orm.delete(users).where(eq(users.id, user.id));
+  expect(await pauseRows(sessionId)).toHaveLength(0);
 });

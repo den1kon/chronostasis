@@ -18,6 +18,7 @@ export const operationLabels: Record<SyncOperation['type'], string> = {
   claim_reward: 'Reward claim',
   cancel_session: 'Session cancellation',
   offline_session_claim: 'Offline reward',
+  pause_session: 'Session pause',
 };
 
 // Mirrors the rarity brackets in the shared reward selector (rolls out of 10,000).
@@ -214,6 +215,7 @@ function describeOperation(op: SyncOperation) {
       return `Session ${shortId(op.sessionId)} · ${op.chestId} · ${formatDuration(op.plannedDurationSeconds)}`;
     case 'claim_reward':
     case 'cancel_session':
+    case 'pause_session':
       return `Session ${shortId(op.sessionId)}`;
     case 'offline_session_claim':
       return `Session ${shortId(op.sessionId)} · item ${op.itemId}`;

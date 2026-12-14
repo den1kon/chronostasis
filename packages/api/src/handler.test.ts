@@ -14,6 +14,7 @@ const snapshot: UserSnapshot = {
   userChests: [],
   items: [],
   sessions: [],
+  sessionPauses: [],
 };
 const buyChest = {
   operationId: '8d911870-547e-4edf-ae20-a78e78d8b14c',

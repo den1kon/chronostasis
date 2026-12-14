@@ -1,20 +1,28 @@
-import {isRarityEligibleForDuration} from '@chronostasis/contracts';
+import {
+  isRarityEligibleForDuration,
+  sessionDeadlineMs,
+} from '@chronostasis/contracts';
 import {useState} from 'react';
+import {DurationDial} from './duration-dial';
 import {FocusTimer} from './focus-timer';
+import {ChestPicker, type ChestStatus} from './chest-picker';
 import {buttonStyle, panelStyle, secondaryButtonStyle} from './gameplay-styles';
-import {RewardItem} from './reward-item';
+import {RewardDialog} from './reward-dialog';
+import {Sprite} from './sprite';
 import {useAccountSync} from './sync-context';
-import {sessionDeadlineMs} from './sync-model';
+import {localPauses} from './sync-model';
+import {useNewReward} from './use-new-reward';
 
-const durations = Array.from({length: 34}, (_, index) => 15 + index * 5);
-const selectStyle =
-  'w-full rounded-lg border border-outline bg-forest p-2.5 text-parchment focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf';
+// Shown when a session's chest is missing from the cached catalogue; the
+// out-of-range cell renders an empty sprite frame.
+const unknownChest = {name: 'Focus chest', spriteX: -1, spriteY: -1};
 
 export function FocusGameplay() {
   const {engine, state} = useAccountSync();
   const {snapshot, pending, localSession, view, online} = state;
   const {catalogue} = snapshot;
   const [selectedChestId, setSelectedChestId] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [duration, setDuration] = useState(25);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -38,6 +46,16 @@ export function FocusGameplay() {
   const purchasePending = pending.some(
     op => op.type === 'buy_chest' && op.chestId === chest?.id,
   );
+  // Card status in the chest picker, using the same rules as the form below.
+  const chestStatus = (chestId: string): ChestStatus => {
+    if (snapshot.userChests.some(entry => entry.chestId === chestId))
+      return 'unlocked';
+    if (pending.some(op => op.type === 'buy_chest' && op.chestId === chestId))
+      return 'pending';
+    const price =
+      catalogue.chests.find(entry => entry.id === chestId)?.price ?? 0;
+    return {price, affordable: view.coins >= price};
+  };
   const running = snapshot.sessions.find(
     session => session.origin === 'online' && session.status === 'running',
   );
@@ -65,6 +83,12 @@ export function FocusGameplay() {
     !pendingFinish || (earlyClaim && online) ? running : undefined;
   const active = localSession ?? activeOnline;
   const activeId = localSession?.sessionId ?? activeOnline?.id;
+  const activePauses = localSession
+    ? localPauses(localSession)
+    : snapshot.sessionPauses.filter(pause => pause.sessionId === activeId);
+  const pausePending = pending.some(
+    op => op.type === 'pause_session' && op.sessionId === activeId,
+  );
   const startAllowed =
     hasEligibleRewards &&
     (online
@@ -81,6 +105,15 @@ export function FocusGameplay() {
           : latest,
       undefined,
     );
+
+  // Sessions claimed from this page; only their rewards open the popup.
+  const [claimedSessionIds, setClaimedSessionIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const [newReward, dismissReward] = useNewReward(
+    lastReward,
+    claimedSessionIds,
+  );
 
   function perform(action: () => Promise<void>) {
     setActionError(null);
@@ -113,7 +146,23 @@ export function FocusGameplay() {
     );
   }
 
+  // Online pauses are stamped by the server, so they need a connection;
+  // a queued offline pause would start late.
+  function pause(sessionId: string) {
+    perform(() =>
+      localSession?.sessionId === sessionId
+        ? engine.pauseOfflineSession(sessionId)
+        : engine.submitOperation({
+            type: 'pause_session',
+            operationId: crypto.randomUUID(),
+            sessionId,
+          }),
+    );
+  }
+
   function finish(type: 'claim_reward' | 'cancel_session', sessionId: string) {
+    if (type === 'claim_reward')
+      setClaimedSessionIds(previous => new Set(previous).add(sessionId));
     perform(() => {
       if (localSession?.sessionId !== sessionId) {
         return engine.submitOperation({
@@ -131,7 +180,11 @@ export function FocusGameplay() {
   return (
     <>
       <section aria-labelledby="focus-heading" className={panelStyle}>
-        <h2 id="focus-heading" className="text-2xl font-semibold">
+        <h2
+          id="focus-heading"
+          tabIndex={-1}
+          className="text-2xl font-semibold focus:outline-none"
+        >
           {active ? 'Your focus session' : 'Your next focus session'}
         </h2>
         {pendingStart && (
@@ -161,10 +214,20 @@ export function FocusGameplay() {
         {active && activeId ? (
           <FocusTimer
             key={activeId}
-            deadline={sessionDeadlineMs(active)}
-            chestName={
-              catalogue.chests.find(entry => entry.id === active.chestId)
-                ?.name ?? 'Focus chest'
+            deadline={sessionDeadlineMs(active, activePauses)}
+            pauses={activePauses}
+            pausePending={pausePending}
+            pauseDisabledReason={
+              !localSession && !online
+                ? 'Connect to pause an online session.'
+                : null
+            }
+            onPause={() => {
+              pause(activeId);
+            }}
+            chest={
+              catalogue.chests.find(entry => entry.id === active.chestId) ??
+              unknownChest
             }
             offline={Boolean(localSession)}
             busy={busy}
@@ -185,22 +248,6 @@ export function FocusGameplay() {
               </p>
               {chest ? (
                 <>
-                  <label className="block space-y-1.5">
-                    <span className="block text-sm font-semibold">Chest</span>
-                    <select
-                      className={selectStyle}
-                      value={chest.id}
-                      onChange={event => {
-                        setSelectedChestId(event.target.value);
-                      }}
-                    >
-                      {catalogue.chests.map(entry => (
-                        <option value={entry.id} key={entry.id}>
-                          {entry.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
                   <div className="flex flex-wrap items-center gap-3">
                     {canonicallyUnlocked ? (
                       <p className="text-sm text-leaf">Unlocked</p>
@@ -234,29 +281,61 @@ export function FocusGameplay() {
                       </>
                     )}
                   </div>
-                  <label className="block space-y-1.5">
-                    <span className="block text-sm font-semibold">
-                      Duration
-                    </span>
-                    <select
-                      className={selectStyle}
-                      value={duration}
-                      aria-describedby={
-                        hasEligibleRewards
-                          ? undefined
-                          : 'focus-reward-eligibility'
-                      }
-                      onChange={event => {
-                        setDuration(Number(event.target.value));
+                  <DurationDial
+                    value={duration}
+                    onChange={setDuration}
+                    describedBy={
+                      hasEligibleRewards
+                        ? undefined
+                        : 'focus-reward-eligibility'
+                    }
+                  >
+                    {/* Pointer shortcut only; "Change chest" is the accessible path. */}
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      title="Change chest"
+                      className="pointer-events-auto cursor-pointer rounded-xl p-1 transition hover:scale-110 hover:drop-shadow-[0_0_10px_rgba(192,215,160,0.7)]"
+                      onClick={() => {
+                        setPickerOpen(true);
                       }}
                     >
-                      {durations.map(minutes => (
-                        <option value={minutes} key={minutes}>
-                          {minutes} minutes
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      <Sprite
+                        sheet="chests"
+                        x={chest.spriteX}
+                        y={chest.spriteY}
+                        label={chest.name}
+                        scale={5}
+                      />
+                    </button>
+                  </DurationDial>
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <p className="font-semibold">{chest.name}</p>
+                    <button
+                      id="change-chest"
+                      type="button"
+                      className={secondaryButtonStyle}
+                      onClick={() => {
+                        setPickerOpen(true);
+                      }}
+                    >
+                      Change chest
+                    </button>
+                  </div>
+                  <ChestPicker
+                    open={pickerOpen}
+                    chests={catalogue.chests}
+                    items={catalogue.items}
+                    chestItems={catalogue.chestItems}
+                    selectedId={chest.id}
+                    statusOf={chestStatus}
+                    onSelect={setSelectedChestId}
+                    onClose={() => {
+                      setPickerOpen(false);
+                      document.getElementById('change-chest')?.focus();
+                    }}
+                  />
                   {!hasEligibleRewards && (
                     <p
                       id="focus-reward-eligibility"
@@ -293,19 +372,16 @@ export function FocusGameplay() {
           </p>
         )}
       </section>
-      {lastReward && (
-        <section aria-labelledby="latest-reward-heading" className={panelStyle}>
-          <h2 id="latest-reward-heading" className="mb-4 text-xl font-semibold">
-            Latest reward
-          </h2>
-          <RewardItem
-            item={lastReward}
-            catalogueItem={catalogue.items.find(
-              entry => entry.id === lastReward.itemId,
-            )}
-          />
-        </section>
-      )}
+      <RewardDialog
+        item={newReward}
+        catalogueItem={catalogue.items.find(
+          entry => entry.id === newReward?.itemId,
+        )}
+        onClose={() => {
+          dismissReward();
+          document.getElementById('focus-heading')?.focus();
+        }}
+      />
     </>
   );
 }

@@ -101,17 +101,36 @@ test('unlocks the free chest offline, syncs an unverified reward, then starts an
   await expect(page.getByText('Free', {exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Start focus'})).toBeDisabled();
 
+  await page.getByRole('button', {name: 'Change chest'}).click();
+  const picker = page.getByRole('dialog', {name: 'Choose a chest'});
+  const basicChest = picker.getByRole('button', {name: /Basic chest/});
+  await expect(basicChest).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    basicChest.getByRole('img', {name: 'Rusty key (common)'}),
+  ).toBeVisible();
+  await basicChest.click();
+  await expect(picker).toBeHidden();
+  await expect(page.getByRole('button', {name: 'Change chest'})).toBeFocused();
+
   await context.setOffline(true);
   await expect(page.getByText('Offline', {exact: true})).toBeVisible();
   await page.getByRole('button', {name: 'Unlock chest'}).click();
   await expect(page.getByText('Purchase pending', {exact: true})).toBeVisible();
-  await page.getByLabel('Duration').selectOption('15');
+  const duration = page.getByRole('slider', {name: 'Duration'});
+  await duration.press('Home');
+  await expect(duration).toHaveAttribute('aria-valuenow', '15');
   await page.getByRole('button', {name: 'Start focus'}).click();
   await expect(page.getByText('Offline session', {exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Claim reward'})).toBeDisabled();
   await ageOfflineSession(page, initial.user.id);
   await page.getByRole('button', {name: 'Claim reward'}).click();
-  await expect(page.getByText('Pending sync', {exact: true})).toBeVisible();
+  const reward = page.getByRole('dialog');
+  await expect(reward.getByText('Pending sync', {exact: true})).toBeVisible();
+  await reward.getByRole('button', {name: 'Collect'}).click();
+  await expect(reward).toBeHidden();
+  await expect(
+    page.getByRole('heading', {name: 'Your next focus session'}),
+  ).toBeFocused();
   await page.getByRole('link', {name: 'Inventory'}).click();
   const offlineItem = page
     .getByRole('listitem')
@@ -185,7 +204,9 @@ test('queues an online session claim offline and receives one verified server re
       (await syncedOperations(await purchaseResponse)).outcomes,
     ).toMatchObject([{type: 'buy_chest', status: 'accepted'}]);
   }
-  await page.getByLabel('Duration').selectOption('15');
+  const duration = page.getByRole('slider', {name: 'Duration'});
+  await duration.press('Home');
+  await expect(duration).toHaveAttribute('aria-valuenow', '15');
   const startedResponse = syncResponse(page, 'POST');
   await page.getByRole('button', {name: 'Start focus'}).click();
   const started = await syncedOperations(await startedResponse);
@@ -228,4 +249,69 @@ test('queues an online session claim offline and receives one verified server re
     initial.items.filter(item => item.isVerified).length + 1,
   );
   await assertMobileWidth(page);
+});
+
+// Unlocks the free chest when needed and starts a 15-minute online session.
+async function startOnlineSession(page: Page) {
+  const initial = await openFocus(page);
+  if (!initial.userChests.some(unlock => unlock.chestId === 'basic-chest')) {
+    const purchaseResponse = syncResponse(page, 'POST');
+    await page.getByRole('button', {name: 'Unlock chest'}).click();
+    await syncedOperations(await purchaseResponse);
+  }
+  const duration = page.getByRole('slider', {name: 'Duration'});
+  await duration.press('Home');
+  const startedResponse = syncResponse(page, 'POST');
+  await page.getByRole('button', {name: 'Start focus'}).click();
+  const started = await syncedOperations(await startedResponse);
+  const sessionId = started.outcomes[0]?.sessionId;
+  if (!sessionId) throw new Error('Expected a server-recorded online start.');
+  return {initial, sessionId};
+}
+
+test('pauses and cancels an online session', async ({page}) => {
+  const {sessionId} = await startOnlineSession(page);
+  const pauseResponse = syncResponse(page, 'POST');
+  await page.getByRole('button', {name: 'Pause'}).click();
+  const paused = await syncedOperations(await pauseResponse);
+  expect(paused.operations).toMatchObject([{type: 'pause_session', sessionId}]);
+  expect(paused.outcomes).toMatchObject([{status: 'accepted'}]);
+  expect(
+    paused.snapshot.sessionPauses.filter(row => row.sessionId === sessionId),
+  ).toHaveLength(1);
+  await expect(page.getByText(/^Paused, resumes in 4:\d\d$/)).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Paused'})).toBeDisabled();
+
+  const cancelResponse = syncResponse(page, 'POST');
+  await page.getByRole('button', {name: 'Cancel session'}).click();
+  expect((await syncedOperations(await cancelResponse)).outcomes).toMatchObject(
+    [{status: 'accepted'}],
+  );
+  await expect(page.getByRole('button', {name: 'Start focus'})).toBeEnabled();
+});
+
+test('claims after a paused online session finishes', async ({page}) => {
+  const {initial, sessionId} = await startOnlineSession(page);
+  const pauseResponse = syncResponse(page, 'POST');
+  await page.getByRole('button', {name: 'Pause'}).click();
+  await syncedOperations(await pauseResponse);
+  const claim = page.getByRole('button', {name: 'Claim reward'});
+  await expect(claim).toBeDisabled();
+  await ageOnlineSession(initial.user.id, sessionId);
+  const refreshed = syncResponse(page, 'GET');
+  await page.getByRole('button', {name: 'Sync now'}).click();
+  await refreshed;
+  await expect(claim).toBeEnabled();
+  const claimResponse = syncResponse(page, 'POST');
+  await claim.click();
+  expect((await syncedOperations(await claimResponse)).outcomes).toMatchObject([
+    {type: 'claim_reward', status: 'accepted'},
+  ]);
+  const reward = page.getByRole('dialog');
+  await expect(reward.getByText('Verified', {exact: true})).toBeVisible();
+  await reward.getByRole('button', {name: 'Collect'}).click();
+  await expect(reward).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('button', {name: 'Start focus'})).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

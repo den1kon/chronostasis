@@ -64,6 +64,13 @@
       "when": 1795625831463,
       "tag": "0008_chr22_sync_revision",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797270971871,
+      "tag": "0009_chr18_session_pauses",
+      "breakpoints": true
     }
   ]
 }

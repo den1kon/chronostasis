@@ -64,6 +64,7 @@ export const snapshotFixture = (patch: Partial<Snapshot> = {}): Snapshot => ({
   userChests: [],
   items: [],
   sessions: [],
+  sessionPauses: [],
   ...patch,
 });
 
@@ -74,7 +75,8 @@ type MockedMethod =
   | 'submitOperation'
   | 'startOfflineSession'
   | 'completeOfflineSession'
-  | 'cancelOfflineSession';
+  | 'cancelOfflineSession'
+  | 'pauseOfflineSession';
 export type EngineFixture = SyncEngine & {
   [K in MockedMethod]: Mock<SyncEngine[K]>;
 };
@@ -94,6 +96,9 @@ export function engineFixture(): EngineFixture {
       async () => {},
     ),
     cancelOfflineSession: vi.fn<SyncEngine['cancelOfflineSession']>(
+      async () => {},
+    ),
+    pauseOfflineSession: vi.fn<SyncEngine['pauseOfflineSession']>(
       async () => {},
     ),
   } satisfies SyncEngine;

@@ -21,6 +21,13 @@ export {
 } from './reward-selection.js';
 export type {ChestRewardCandidate} from './reward-selection.js';
 export {
+  activePauseEndMs,
+  PAUSE_DURATION_SECONDS,
+  remainingMs,
+  sessionDeadlineMs,
+} from './session-timing.js';
+export type {SessionPause} from './session-timing.js';
+export {
   ItemRaritySchema,
   MAX_SYNC_OPERATIONS,
   OperationOutcomeSchema,

@@ -18,6 +18,7 @@ const snapshot: UserSnapshot = {
   userChests: [],
   items: [],
   sessions: [],
+  sessionPauses: [],
 };
 const buy: SyncOperation = {
   type: 'buy_chest',

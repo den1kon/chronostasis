@@ -199,6 +199,27 @@ export const focusSessions = pgTable(
   ],
 );
 
+// One row per pause of a focus session. Every pause lasts the shared
+// PAUSE_DURATION_SECONDS, so only its start is stored.
+export const focusSessionPauses = pgTable(
+  'focus_session_pauses',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => focusSessions.id, {
+        onDelete: 'cascade',
+        onUpdate: 'restrict',
+      }),
+    pausedAt: timestamp('paused_at', {withTimezone: true}).notNull(),
+    // The sync operation that created the pause, so a replay is recognised.
+    operationId: uuid('operation_id').notNull(),
+  },
+  table => [
+    primaryKey({columns: [table.sessionId, table.pausedAt]}),
+    unique('focus_session_pauses_operation_id_unique').on(table.operationId),
+  ],
+);
+
 export const userItems = pgTable(
   'user_items',
   {
