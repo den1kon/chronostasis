@@ -13,6 +13,13 @@ import {useNewReward} from './use-new-reward';
 
 afterEach(cleanup);
 
+function clickOutside(dialog: HTMLElement) {
+  dialog.getBoundingClientRect = () =>
+    ({left: 100, top: 100, right: 300, bottom: 300}) as DOMRect;
+  fireEvent.pointerDown(dialog, {clientX: 20, clientY: 20});
+  fireEvent.click(dialog, {clientX: 20, clientY: 20});
+}
+
 const reward = (id: string): ProjectedItem => ({
   id,
   itemId: 'blue-gem',
@@ -74,6 +81,19 @@ describe('RewardDialog', () => {
       screen.getByRole('dialog', {name: 'Blue gem'}),
       new Event('cancel', {cancelable: true}),
     );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes when clicking outside', () => {
+    const onClose = vi.fn();
+    render(
+      <RewardDialog
+        item={reward('a')}
+        catalogueItem={blueGem}
+        onClose={onClose}
+      />,
+    );
+    clickOutside(screen.getByRole('dialog', {name: 'Blue gem'}));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

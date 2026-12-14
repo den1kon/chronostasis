@@ -16,23 +16,37 @@ afterAll(async () => {
 });
 
 describe('normalized chest catalogue', () => {
-  it('seeds one chest and three eligible item links without duplicating them', async () => {
+  it('seeds the basic and royal chests and their item links without duplicating them', async () => {
     await seedCatalogue(database);
     await seedCatalogue(database);
     expect(
       (await database.orm.execute(sql`select id, name from chests order by id`))
         .rows,
-    ).toEqual([{id: 'basic-chest', name: 'Basic chest'}]);
+    ).toEqual([
+      {id: 'basic-chest', name: 'Basic chest'},
+      {id: 'royal-chest', name: 'Royal chest'},
+    ]);
     expect(
       (
         await database.orm.execute(
-          sql`select chest_id, item_id from chest_items order by item_id`,
+          sql`select price, sprite_x, sprite_y from chests where id = 'royal-chest'`,
+        )
+      ).rows,
+    ).toEqual([{price: 9999, sprite_x: 5, sprite_y: 3}]);
+    expect(
+      (
+        await database.orm.execute(
+          sql`select chest_id, item_id from chest_items order by chest_id, item_id`,
         )
       ).rows,
     ).toEqual([
       {chest_id: 'basic-chest', item_id: 'blue-gem'},
       {chest_id: 'basic-chest', item_id: 'copper-ring'},
       {chest_id: 'basic-chest', item_id: 'rusty-key'},
+      {chest_id: 'royal-chest', item_id: 'blue-gem'},
+      {chest_id: 'royal-chest', item_id: 'copper-ring'},
+      {chest_id: 'royal-chest', item_id: 'red-gem'},
+      {chest_id: 'royal-chest', item_id: 'rusty-key'},
     ]);
     expect(
       (
@@ -89,7 +103,11 @@ describe('normalized chest catalogue', () => {
             sql`select chest_id from chest_items where item_id = 'rusty-key' order by chest_id`,
           )
         ).rows,
-      ).toEqual([{chest_id: 'basic-chest'}, {chest_id: id}]);
+      ).toEqual([
+        {chest_id: 'basic-chest'},
+        {chest_id: id},
+        {chest_id: 'royal-chest'},
+      ]);
       expect(
         (
           await database.orm.execute(

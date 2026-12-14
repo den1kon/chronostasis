@@ -58,13 +58,23 @@ export async function seedCatalogue(
       });
     await transaction
       .insert(chests)
-      .values({
-        id: 'basic-chest',
-        name: 'Basic chest',
-        price: 0,
-        spriteX: 0,
-        spriteY: 0,
-      })
+      .values([
+        {
+          id: 'basic-chest',
+          name: 'Basic chest',
+          price: 0,
+          spriteX: 0,
+          spriteY: 0,
+        },
+        // Deliberately unaffordable, so a locked chest can be seen in the store.
+        {
+          id: 'royal-chest',
+          name: 'Royal chest',
+          price: 9999,
+          spriteX: 5,
+          spriteY: 3,
+        },
+      ])
       .onConflictDoUpdate({
         target: chests.id,
         set: {
@@ -80,6 +90,10 @@ export async function seedCatalogue(
         {chestId: 'basic-chest', itemId: 'rusty-key'},
         {chestId: 'basic-chest', itemId: 'copper-ring'},
         {chestId: 'basic-chest', itemId: 'blue-gem'},
+        {chestId: 'royal-chest', itemId: 'rusty-key'},
+        {chestId: 'royal-chest', itemId: 'copper-ring'},
+        {chestId: 'royal-chest', itemId: 'blue-gem'},
+        {chestId: 'royal-chest', itemId: 'red-gem'},
       ])
       .onConflictDoNothing();
   });
