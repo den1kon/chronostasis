@@ -33,7 +33,7 @@ Integration and Production are separate Neon branches. Application code and comm
 
 ## What each database contains
 
-The application schema stores Clerk-linked users, the item and chest catalogue, chest reward eligibility, user chest unlocks, and session and inventory provenance. The catalogue contains Rusty key, Copper ring, Blue gem, the legacy Red gem, the Token of Creation, and Basic chest. Basic chest has three eligible items. Account initialization grants its token separately. The migration journal records applied migrations.
+The application schema stores Clerk-linked users, the item and chest catalogue, chest reward eligibility, user chest unlocks, and session and inventory provenance. The catalogue contains Rusty key, Copper ring, Blue gem, Red gem, the Token of Creation, Basic chest and Royal chest. Basic chest has three eligible items. Royal chest costs 9999 coins and has four (Rusty key, Copper ring, Blue gem, Red gem). Account initialization grants its token separately. The migration journal records applied migrations.
 
 After the CHR-12 acceptance cleanup, Integration had four journal entries, no `chr12_deployment_probe`, two application users, and the 3/1/3 catalogue counts. Production had none of the checked application tables before release. Its first preparation creates the same schema and reference catalogue independently; application users appear when the Production UI successfully initializes an authenticated account. Clerk Development identities and Integration rows are not copied into Production.
 
