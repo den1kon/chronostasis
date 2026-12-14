@@ -10,42 +10,100 @@ const unlockedBasic = {
   chestId: 'basic-chest',
   unlockedAt: '2026-01-01T00:00:00.000Z',
 };
+const richUser = {id: '5e15220e-96eb-4123-8cd1-3fc37b06446a', coins: 10};
 
 function card(name: string) {
-  return screen.getByRole('article', {name});
+  return screen.getByRole('button', {name: new RegExp(`^${name},`)});
+}
+
+function openChest(name: string) {
+  fireEvent.click(card(name));
+  return screen.getByRole('dialog', {name});
 }
 
 describe('ChestsView', () => {
-  it('shows a card per chest with price and state', () => {
+  it('shows a card per chest with its picture, price and status', () => {
     renderPage(<ChestsView />, {
       snapshot: snapshotFixture({userChests: [unlockedBasic]}),
     });
     const basic = card('Basic chest');
-    expect(within(basic).getByText('A plain wooden chest.')).toBeTruthy();
-    expect(within(basic).getByText('Free')).toBeTruthy();
-    expect(within(basic).getByText('Unlocked')).toBeTruthy();
-    expect(within(basic).queryByRole('button')).toBeNull();
+    expect(basic.getAttribute('aria-label')).toBe(
+      'Basic chest, Free, Unlocked',
+    );
+    expect(within(basic).getByRole('img', {name: 'Basic chest'})).toBeTruthy();
     const gold = card('Gold chest');
+    expect(gold.getAttribute('aria-label')).toBe(
+      'Gold chest, 10 coins, Locked',
+    );
     expect(within(gold).getByText('10 coins')).toBeTruthy();
-    expect(within(gold).getByText('Locked')).toBeTruthy();
+    expect(
+      within(gold).getByRole('img', {name: 'Gold chest'}).closest('.grayscale'),
+    ).toBeTruthy();
+    expect(
+      within(basic)
+        .getByRole('img', {name: 'Basic chest'})
+        .closest('.grayscale'),
+    ).toBeNull();
+  });
+
+  it('opens a chest to show its description and the items it can drop', () => {
+    renderPage(<ChestsView />);
+    const dialog = openChest('Basic chest');
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(within(dialog).getByText('A plain wooden chest.')).toBeTruthy();
+    const drops = within(dialog)
+      .getByRole('list', {name: 'You can get'})
+      .querySelectorAll('li');
+    expect([...drops].map(drop => drop.textContent)).toEqual([
+      'Red gemrare',
+      'Rusty keycommon',
+      'Old coincommon',
+    ]);
+    expect(
+      within(dialog).getByRole('img', {name: 'Red gem (rare)'}),
+    ).toBeTruthy();
+  });
+
+  it('keeps the drop rates in a closed accordion', () => {
+    renderPage(<ChestsView />);
+    const dialog = openChest('Basic chest');
+    const rates = within(dialog).getByText('Drop rates').closest('details');
+    if (!rates) throw new Error('missing drop rates');
+    expect(rates.open).toBe(false);
+    expect(within(rates).getByText(/Mythic 0\.5%/)).toBeTruthy();
+    expect(within(rates).getByText(/at least one hour/)).toBeTruthy();
+    const rows = within(within(rates).getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map(row =>
+        within(row)
+          .getAllByRole('cell')
+          .map(cell => cell.textContent),
+      );
+    expect(rows).toEqual([
+      ['Red gem', 'rare', '100%'],
+      ['Rusty key', 'common', '75%'],
+      ['Old coin', 'common', '25%'],
+    ]);
   });
 
   it('disables buying while coins are short and buys when affordable', async () => {
     const poor = renderPage(<ChestsView />);
     expect(
-      within(card('Gold chest'))
-        .getByRole('button', {name: 'Buy Gold chest'})
+      within(openChest('Gold chest'))
+        .getByRole('button', {name: 'Buy for 10 coins'})
         .hasAttribute('disabled'),
     ).toBe(true);
+    expect(screen.getByText('Not enough coins')).toBeTruthy();
     poor.unmount();
 
     const rich = renderPage(<ChestsView />, {
-      snapshot: snapshotFixture({
-        user: {id: '5e15220e-96eb-4123-8cd1-3fc37b06446a', coins: 10},
-      }),
+      snapshot: snapshotFixture({user: richUser}),
     });
     fireEvent.click(
-      within(card('Gold chest')).getByRole('button', {name: 'Buy Gold chest'}),
+      within(openChest('Gold chest')).getByRole('button', {
+        name: 'Buy for 10 coins',
+      }),
     );
     await flush();
     expect(rich.engine.submitOperation).toHaveBeenCalledOnce();
@@ -64,43 +122,66 @@ describe('ChestsView', () => {
         },
       ],
     });
-    const basic = card('Basic chest');
-    expect(within(basic).getByText('Purchase pending')).toBeTruthy();
-    expect(within(basic).queryByRole('button')).toBeNull();
+    expect(card('Basic chest').getAttribute('aria-label')).toBe(
+      'Basic chest, Free, Purchase pending',
+    );
+    const dialog = openChest('Basic chest');
+    expect(within(dialog).getByText('Purchase pending')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', {name: /Buy/})).toBeNull();
   });
 
-  it('shows per-tier drop shares and the rarity brackets', () => {
-    renderPage(<ChestsView />);
-    const table = within(card('Basic chest')).getByRole('table');
-    const rows = within(table)
-      .getAllByRole('row')
-      .slice(1)
-      .map(row =>
-        within(row)
-          .getAllByRole('cell')
-          .map(cell => cell.textContent),
-      );
-    expect(rows).toEqual([
-      ['Red gem', 'rare', '100%'],
-      ['Rusty key', 'common', '75%'],
-      ['Old coin', 'common', '25%'],
-    ]);
-    expect(screen.getByText(/Rarity is rolled first/)).toBeTruthy();
-    expect(screen.getByText(/Mythic 0\.5%/)).toBeTruthy();
+  it('shows Unlocked in the popup for an owned chest', () => {
+    renderPage(<ChestsView />, {
+      snapshot: snapshotFixture({userChests: [unlockedBasic]}),
+    });
+    const dialog = openChest('Basic chest');
+    expect(within(dialog).getByText('Unlocked')).toBeTruthy();
+    expect(within(dialog).queryByRole('button', {name: /Buy/})).toBeNull();
   });
 
-  it('reports a failed purchase', async () => {
+  it('reports a failed purchase inside the popup', async () => {
     const view = renderPage(<ChestsView />, {
-      snapshot: snapshotFixture({
-        user: {id: '5e15220e-96eb-4123-8cd1-3fc37b06446a', coins: 10},
-      }),
+      snapshot: snapshotFixture({user: richUser}),
     });
     view.engine.submitOperation.mockRejectedValueOnce(new Error('Disk full'));
+    const dialog = openChest('Gold chest');
     fireEvent.click(
-      within(card('Gold chest')).getByRole('button', {name: 'Buy Gold chest'}),
+      within(dialog).getByRole('button', {name: 'Buy for 10 coins'}),
     );
     await flush();
-    expect((await screen.findByRole('alert')).textContent).toBe('Disk full');
+    expect(within(dialog).getByRole('alert').textContent).toBe('Disk full');
+  });
+
+  it('says when a chest has no items', () => {
+    const base = snapshotFixture();
+    renderPage(<ChestsView />, {
+      snapshot: snapshotFixture({
+        catalogue: {
+          ...base.catalogue,
+          chestItems: base.catalogue.chestItems.filter(
+            entry => entry.chestId !== 'gold-chest',
+          ),
+        },
+      }),
+    });
+    const dialog = openChest('Gold chest');
+    expect(within(dialog).getByText('This chest has no items.')).toBeTruthy();
+    expect(within(dialog).queryByText('Drop rates')).toBeNull();
+  });
+
+  it('closes with Escape and returns focus to the card', () => {
+    renderPage(<ChestsView />);
+    const dialog = openChest('Gold chest');
+    fireEvent(dialog, new Event('cancel', {cancelable: true}));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(card('Gold chest'));
+  });
+
+  it('closes with the close button', () => {
+    renderPage(<ChestsView />);
+    const dialog = openChest('Gold chest');
+    fireEvent.click(within(dialog).getByRole('button', {name: 'Close'}));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('explains an empty catalogue', () => {

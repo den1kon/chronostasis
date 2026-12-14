@@ -1,20 +1,12 @@
 import type {UserSnapshot} from '@chronostasis/contracts';
 import {useEffect, useRef} from 'react';
+import {rarityFrame} from './rarity-style';
 import {Sprite} from './sprite';
 
 type Catalogue = UserSnapshot['catalogue'];
 
 export type ChestStatus =
   'unlocked' | 'pending' | {price: number; affordable: boolean};
-
-// Frame colour for each item rarity in the drop preview.
-const rarityFrame: Record<Catalogue['items'][number]['rarity'], string> = {
-  common: 'border-parchment/40',
-  rare: 'border-sky-400',
-  epic: 'border-purple-400',
-  legendary: 'border-amber-400',
-  mythic: 'border-rose-400',
-};
 
 function statusLabel(status: ChestStatus) {
   if (status === 'unlocked') return 'Unlocked';

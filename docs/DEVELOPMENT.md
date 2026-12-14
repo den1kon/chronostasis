@@ -96,7 +96,7 @@ The CHR-25 pages are plain semantic HTML with the shared Tailwind tokens, no com
 | Page | What to check |
 | --- | --- |
 | Focus (`/`) | Choose a chest and duration, start, cancel or claim. The timer uses the persisted wall-clock deadline, so reloading keeps it. |
-| Chests (`/chests`) | Price, `Locked`/`Purchase pending`/`Unlocked`, the Buy button and each chest's drop table. Shares are relative to the item's rarity tier, not to the whole chest. |
+| Chests (`/chests`) | Chest cards with picture, price and `Locked`/`Purchase pending`/`Unlocked`. Opening a card shows the Buy button, the items it can drop and a **Drop rates** accordion; shares are relative to the item's rarity tier, not to the whole chest. The seeded Royal chest costs 9999 coins, so it stays locked. |
 | Inventory (`/inventory`) | Summary counts, then one entry per copy with its source (account creation, focus reward, offline claim) and received time. |
 | History (`/history`) | Online and offline sessions, newest first. A queued offline claim or online start reads `Pending sync` until the server records the session (a queued start has no start time yet). |
 | Sync (`/sync`) | Online/offline, revision, shortened catalogue version, server coins versus coins after queued changes, the ordered outbox and recent server answers. |
@@ -105,7 +105,7 @@ The top strip on every page shows coins and how many changes are waiting to sync
 
 Walkthrough for the sync mechanism (use the browser's DevTools network panel to go offline):
 
-1. **Online baseline.** On Sync, note the revision and that the queue is empty. On Chests, buy the free Basic chest. The queue empties and the revision rises by one.
+1. **Online baseline.** On Sync, note the revision and that the queue is empty. On Chests, open Basic chest and choose **Unlock for free**. The queue empties and the revision rises by one.
 2. **Offline purchase and session.** Go offline. The strip shows `Offline`. Start a 15-minute session on Focus; it runs as an offline session. Wait for the timer to finish (15 minutes at least) and claim the reward. History shows the session as `Pending sync`; Inventory shows the new copy as `Unverified` with `Pending sync`; Sync lists the queued `Offline reward`.
 3. **Reconnect.** Go online and press **Sync now**. The queue empties, the session becomes `Completed` on History, the copy stays `Unverified` (offline rewards never become verified), and Sync lists an `Accepted (unverified)` outcome with a higher revision.
 4. **Online session.** Start an online session, claim after the timer ends: the reward is `Verified` and Sync shows `Accepted`.

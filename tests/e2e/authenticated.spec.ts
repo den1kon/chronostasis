@@ -315,3 +315,32 @@ test('claims after a paused online session finishes', async ({page}) => {
   await expect(page.getByRole('button', {name: 'Start focus'})).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('shows the locked Royal chest, its drops and drop rates in the store', async ({
+  page,
+}) => {
+  await openFocus(page);
+  await page.getByRole('link', {name: 'Chests'}).click();
+  await expect(page.getByRole('heading', {name: 'Chest store'})).toBeVisible();
+  const royal = page.getByRole('button', {
+    name: 'Royal chest, 9999 coins, Locked',
+  });
+  await royal.click();
+  const details = page.getByRole('dialog', {name: 'Royal chest'});
+  await expect(
+    details.getByRole('button', {name: 'Buy for 9999 coins'}),
+  ).toBeDisabled();
+  await expect(details.getByText('Not enough coins')).toBeVisible();
+  const drops = details.getByRole('list', {name: 'You can get'});
+  await expect(drops.getByRole('listitem')).toHaveCount(4);
+  await expect(drops.getByRole('img', {name: 'Blue gem (epic)'})).toBeVisible();
+  const rates = details.getByRole('table');
+  await expect(rates).toBeHidden();
+  await details.getByText('Drop rates').click();
+  await expect(rates).toBeVisible();
+  await expect(details.getByText(/Mythic 0\.5%/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
+  await expect(royal).toBeFocused();
+  await assertMobileWidth(page);
+});

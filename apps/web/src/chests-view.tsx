@@ -1,16 +1,36 @@
 import {useState} from 'react';
-import {panelStyle, secondaryButtonStyle} from './gameplay-styles';
+import {
+  ChestDetailsDialog,
+  type StoreChestStatus,
+} from './chest-details-dialog';
+import {panelStyle} from './gameplay-styles';
+import {Sprite} from './sprite';
 import {useAccountSync} from './sync-context';
-import {chestDropTable, descriptionText, rarityOdds} from './ui-model';
 
-// Lists every catalogue chest with its price, ownership state and drop table.
-// Purchases use the same queued `buy_chest` operation as the Focus start form.
+const statusLabel: Record<StoreChestStatus, string> = {
+  unlocked: 'Unlocked',
+  pending: 'Purchase pending',
+  locked: 'Locked',
+};
+
+// The chest store: one card per catalogue chest with its picture, price and
+// status. A card opens the details popup, which holds purchase and drop rates.
+// Purchases use the same queued `buy_chest` operation as the Focus form.
 export function ChestsView() {
   const {engine, state} = useAccountSync();
   const {snapshot, pending, view} = state;
   const {catalogue} = snapshot;
+  const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  const statusOf = (chestId: string): StoreChestStatus =>
+    snapshot.userChests.some(entry => entry.chestId === chestId)
+      ? 'unlocked'
+      : pending.some(op => op.type === 'buy_chest' && op.chestId === chestId)
+        ? 'pending'
+        : 'locked';
+  const openChest = catalogue.chests.find(chest => chest.id === openId) ?? null;
 
   function buy(chestId: string) {
     setActionError(null);
@@ -36,117 +56,86 @@ export function ChestsView() {
   return (
     <section aria-labelledby="chests-heading" className={panelStyle}>
       <h2 id="chests-heading" className="text-2xl font-semibold">
-        Available chests
+        Chest store
       </h2>
-      <p className="mt-3 text-sm text-parchment/80">
-        Rarity is rolled first:{' '}
-        {rarityOdds
-          .map(
-            ({rarity, percent}) =>
-              `${rarity.charAt(0).toUpperCase()}${rarity.slice(1)} ${String(percent)}%`,
-          )
-          .join(', ')}
-        . Mythic needs a session of at least one hour; shorter sessions roll
-        Common instead. If a chest has no item of the rolled rarity, the nearest
-        lower rarity with items is used, or the lowest rarity the chest has if
-        none is lower. Shares below are relative to the item&apos;s rarity tier,
-        not the whole chest, and are rounded to one decimal.
+      <p className="mt-2 text-sm text-parchment/80">
+        {view.coins} coins · Choose a chest to see what it can drop.
       </p>
       {catalogue.chests.length === 0 && (
         <p className="mt-4">No chests are available.</p>
       )}
-      <div className="mt-6 grid gap-5 sm:grid-cols-2">
+      <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
         {catalogue.chests.map(chest => {
-          const owned = snapshot.userChests.some(
-            entry => entry.chestId === chest.id,
-          );
-          const purchasePending =
-            !owned &&
-            pending.some(
-              op => op.type === 'buy_chest' && op.chestId === chest.id,
-            );
-          const drops = chestDropTable(catalogue, chest.id);
-          const description = descriptionText(chest.description);
+          const status = statusOf(chest.id);
+          const price =
+            chest.price === 0 ? 'Free' : `${String(chest.price)} coins`;
+          const locked = status === 'locked';
           return (
-            <article
-              key={chest.id}
-              aria-labelledby={`chest-${chest.id}`}
-              className="space-y-3 rounded-xl border border-outline/70 p-4"
-            >
-              <h3 id={`chest-${chest.id}`} className="text-lg font-semibold">
-                {chest.name}
-              </h3>
-              {description && (
-                <p className="text-sm text-parchment/75">{description}</p>
-              )}
-              <p className="text-sm text-parchment/80">
-                {chest.price === 0 ? 'Free' : `${String(chest.price)} coins`}
-              </p>
-              {owned ? (
-                <p className="text-sm font-semibold text-leaf">Unlocked</p>
-              ) : purchasePending ? (
-                <p role="status" className="text-sm font-semibold text-leaf">
-                  Purchase pending
-                </p>
-              ) : (
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className="text-sm font-semibold">Locked</p>
-                  <button
-                    type="button"
-                    className={secondaryButtonStyle}
-                    aria-label={`Buy ${chest.name}`}
-                    disabled={busy || view.coins < chest.price}
-                    onClick={() => {
-                      buy(chest.id);
-                    }}
-                  >
-                    Buy
-                  </button>
-                </div>
-              )}
-              {drops.length > 0 ? (
-                <table className="w-full text-left text-sm">
-                  <caption className="sr-only">{chest.name} drop table</caption>
-                  <thead>
-                    <tr className="text-parchment/70">
-                      <th scope="col" className="pb-1 font-semibold">
-                        Item
-                      </th>
-                      <th scope="col" className="pb-1 font-semibold">
-                        Rarity
-                      </th>
-                      <th scope="col" className="pb-1 font-semibold">
-                        Share in tier
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {drops.map(drop => (
-                      <tr
-                        key={drop.itemId}
-                        className="border-t border-outline/40"
-                      >
-                        <td className="py-1">{drop.name}</td>
-                        <td className="py-1 capitalize">{drop.rarity}</td>
-                        <td className="py-1">{String(drop.sharePercent)}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <p className="text-sm text-parchment/75">
-                  This chest has no items.
-                </p>
-              )}
-            </article>
+            <li key={chest.id}>
+              <button
+                type="button"
+                id={`chest-card-${chest.id}`}
+                aria-haspopup="dialog"
+                aria-label={`${chest.name}, ${price}, ${statusLabel[status]}`}
+                onClick={() => {
+                  setActionError(null);
+                  setOpenId(chest.id);
+                }}
+                className={`group flex h-full w-full flex-col items-center gap-2 rounded-2xl border-2 p-4 text-center transition hover:-translate-y-1 hover:bg-parchment/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf ${
+                  status === 'unlocked'
+                    ? 'border-leaf/70 bg-leaf/5'
+                    : 'border-outline'
+                }`}
+              >
+                <span
+                  className={`relative rounded-xl bg-black/20 p-2 transition group-hover:scale-105 ${locked ? 'grayscale' : ''}`}
+                >
+                  <Sprite
+                    sheet="chests"
+                    x={chest.spriteX}
+                    y={chest.spriteY}
+                    label={chest.name}
+                    scale={5}
+                  />
+                  {locked && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-1 -bottom-1 text-lg"
+                    >
+                      🔒
+                    </span>
+                  )}
+                </span>
+                <span className="font-semibold">{chest.name}</span>
+                <span className="text-sm text-parchment/80">{price}</span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                    status === 'unlocked'
+                      ? 'border-leaf text-leaf'
+                      : 'border-outline text-parchment/80'
+                  }`}
+                >
+                  {statusLabel[status]}
+                </span>
+              </button>
+            </li>
           );
         })}
-      </div>
-      {actionError && (
-        <p role="alert" className="mt-4 text-parchment/85">
-          {actionError}
-        </p>
-      )}
+      </ul>
+      <ChestDetailsDialog
+        chest={openChest}
+        catalogue={catalogue}
+        status={openChest ? statusOf(openChest.id) : 'locked'}
+        coins={view.coins}
+        busy={busy}
+        error={actionError}
+        onBuy={buy}
+        onClose={() => {
+          const id = openId;
+          setOpenId(null);
+          if (id) document.getElementById(`chest-card-${id}`)?.focus();
+        }}
+      />
     </section>
   );
 }
