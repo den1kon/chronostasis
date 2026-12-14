@@ -142,3 +142,13 @@ The dialog is labelled by the item name, traps focus while open (native `showMod
 - Exact colours and sizes of the dial ring, arc, and handle within the existing Tailwind tokens.
 - Where the pause-related rejection codes are rendered (the existing rejected-outcome notices are expected to cover them).
 - Splitting `focus-gameplay.tsx` into smaller components if it grows too large.
+
+## Addendum: chest picker popup
+
+Requested after the first review: choosing a chest should feel like part of the game and show what a chest can drop, instead of a plain dropdown.
+
+- **Opening:** clicking the chest in the centre of the duration dial, or a visible **Change chest** button under the dial (the keyboard and screen-reader path), opens a modal "Choose a chest". The dropdown is removed.
+- **Cards:** one per catalogue chest: large chest sprite, name, status (Unlocked, Free, price with a lock, or Purchase pending), and small sprites of the items it can drop, each framed in its rarity colour. The selected chest is highlighted and marked `aria-pressed`. Chests the user cannot afford are dimmed but still selectable.
+- **Choosing:** clicking a card selects it and closes the popup; Escape closes without a change. Focus returns to the Change chest button.
+- **Unlocking:** stays on the main form as before; the popup is only a picker.
+- **Approaches:** a modal card grid (chosen) versus an inline horizontal carousel (takes room above the dial and hides drop previews on mobile) versus keeping the dropdown with sprites (native `<select>` options cannot show images).

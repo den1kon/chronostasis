@@ -269,6 +269,22 @@ In `sync.test.ts`, add: `pause_session` parses; `pause_session` with extra keys 
 - [ ] **Step 7: Verify** with `pnpm lint && pnpm typecheck && pnpm test:unit && pnpm test:e2e`. Expected: pass.
 - [ ] **Step 8: Commit** (after review). Input: `add reward claim popup`. Subject: `[CHR-18] add reward claim popup`.
 
+### Task 7: Chest picker popup
+
+**Files:**
+- Create: `apps/web/src/chest-picker.tsx`, `apps/web/src/chest-picker.test.tsx`
+- Modify: `apps/web/src/focus-gameplay.tsx`, `tests/e2e/authenticated.spec.ts`, `ARCHITECTURE.md`
+
+**Interfaces:**
+- Produces: `ChestPicker({open, chests, items, chestItems, selectedId, statusOf, onSelect, onClose})`, where `statusOf(chestId) => 'unlocked' | 'pending' | {price: number, affordable: boolean}`.
+
+- [ ] **Step 1: Write failing tests** in `chest-picker.test.tsx`: "shows each chest with its status and drops", "marks the selected chest", "selects a chest and closes", "closes with Escape without selecting", "dims chests the user cannot afford".
+- [ ] **Step 2: Run** `pnpm vitest run apps/web/src/chest-picker.test.tsx`. Expected: FAIL, module missing.
+- [ ] **Step 3: Implement** the native `<dialog>` modal (same pattern as `reward-dialog.tsx`) and replace the `<select>` in `focus-gameplay.tsx` with the centre chest button plus **Change chest**.
+- [ ] **Step 4: Run** the unit tests, lint, typecheck. Expected: PASS.
+- [ ] **Step 5: E2E:** `authenticated.spec.ts` opens the picker with **Change chest**, sees the dialog "Choose a chest", picks Basic chest.
+- [ ] **Step 6: Commit** with hook input `add chest picker popup` → `[CHR-18] add chest picker popup`.
+
 ### Task 6: Full verification (no commit)
 
 - [ ] **Step 1:** `pnpm install --frozen-lockfile`, then `pnpm verify:all`. Report each check's result by name, including any that could not run (Docker, Clerk test account).

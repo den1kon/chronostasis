@@ -101,6 +101,17 @@ test('unlocks the free chest offline, syncs an unverified reward, then starts an
   await expect(page.getByText('Free', {exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Start focus'})).toBeDisabled();
 
+  await page.getByRole('button', {name: 'Change chest'}).click();
+  const picker = page.getByRole('dialog', {name: 'Choose a chest'});
+  const basicChest = picker.getByRole('button', {name: /Basic chest/});
+  await expect(basicChest).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    basicChest.getByRole('img', {name: 'Rusty key (common)'}),
+  ).toBeVisible();
+  await basicChest.click();
+  await expect(picker).toBeHidden();
+  await expect(page.getByRole('button', {name: 'Change chest'})).toBeFocused();
+
   await context.setOffline(true);
   await expect(page.getByText('Offline', {exact: true})).toBeVisible();
   await page.getByRole('button', {name: 'Unlock chest'}).click();
@@ -117,6 +128,9 @@ test('unlocks the free chest offline, syncs an unverified reward, then starts an
   await expect(reward.getByText('Pending sync', {exact: true})).toBeVisible();
   await reward.getByRole('button', {name: 'Collect'}).click();
   await expect(reward).toBeHidden();
+  await expect(
+    page.getByRole('heading', {name: 'Your next focus session'}),
+  ).toBeFocused();
   await page.getByRole('link', {name: 'Inventory'}).click();
   const offlineItem = page
     .getByRole('listitem')

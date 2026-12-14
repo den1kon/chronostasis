@@ -22,6 +22,13 @@ export function RewardDialog({
     if (item && element && !element.open) element.showModal();
   }, [item]);
 
+  // Close the native modal first: while it is open the rest of the page is
+  // inert, so the caller could not move focus back out of it.
+  const close = () => {
+    dialog.current?.close();
+    onClose();
+  };
+
   if (!item) return null;
   const name = catalogueItem?.name ?? 'Unknown item';
   return (
@@ -30,7 +37,7 @@ export function RewardDialog({
       aria-label={name}
       onCancel={event => {
         event.preventDefault();
-        onClose();
+        close();
       }}
       className="m-auto w-[min(22rem,calc(100%-2rem))] rounded-2xl border border-outline bg-forest p-6 text-parchment backdrop:bg-black/60"
     >
@@ -48,7 +55,7 @@ export function RewardDialog({
       <button
         type="button"
         className={`${buttonStyle} mt-5 w-full`}
-        onClick={onClose}
+        onClick={close}
       >
         Collect
       </button>
