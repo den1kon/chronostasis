@@ -1,17 +1,15 @@
 import {
+  activePauseEndMs,
   isRarityEligibleForDuration,
   PlannedDurationSecondsSchema,
+  sessionDeadlineMs,
   SyncOperationSchema,
   selectChestReward,
   type SyncOperation,
 } from '@chronostasis/contracts';
 import {ApiClientError, getSyncSnapshot, postSyncOperations} from './api';
 import {withSyncDeadline} from './sync-deadline';
-import {
-  batchOperations,
-  projectSnapshot,
-  sessionDeadlineMs,
-} from './sync-model';
+import {batchOperations, localPauses, projectSnapshot} from './sync-model';
 import {
   openSyncStore,
   type OfflineSession,
@@ -448,6 +446,7 @@ export function createSyncEngine({
           chestId,
           plannedDurationSeconds,
           startedAt: new Date().toISOString(),
+          pauses: [],
           candidates,
         });
       }, false),
@@ -457,7 +456,7 @@ export function createSyncEngine({
         if (!local || local.sessionId !== sessionId || !data.snapshot)
           throw new Error('This timer is no longer running.');
         const endedAt = new Date();
-        if (endedAt.getTime() < sessionDeadlineMs(local))
+        if (endedAt.getTime() < sessionDeadlineMs(local, localPauses(local)))
           throw new Error('The focus timer is still running.');
         const {candidates, chestId, plannedDurationSeconds, startedAt} = local;
         const itemId = selectChestReward(
@@ -479,6 +478,21 @@ export function createSyncEngine({
         batchOperations([claim]);
         await storage.finishLocalSession(sessionId, claim);
       }, true),
+    // Starts a five-minute pause of the local timer, using this device's clock
+    // like the rest of the offline timer.
+    pauseOfflineSession: (sessionId: string) =>
+      change(async (storage, data) => {
+        const local = data.localSession;
+        if (!local || local.sessionId !== sessionId)
+          throw new Error('This timer is no longer running.');
+        const now = Date.now();
+        const pauses = localPauses(local);
+        if (activePauseEndMs(pauses, now) !== null)
+          throw new Error('The timer is already paused.');
+        if (now >= sessionDeadlineMs(local, pauses))
+          throw new Error('The focus timer has finished.');
+        await storage.pauseLocalSession(sessionId, new Date(now).toISOString());
+      }, false),
     cancelOfflineSession: (sessionId: string) =>
       change(storage => storage.finishLocalSession(sessionId), false),
     dispose: () => {

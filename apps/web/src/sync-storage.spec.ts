@@ -1401,3 +1401,102 @@ test('reads a snapshot cached before session pauses existed as having none', asy
   }, JSON.stringify(snapshot));
   expect(result).toEqual([[], []]);
 });
+
+test('pauses an offline session for five minutes and extends its deadline', async ({
+  context,
+  page,
+}) => {
+  await page.clock.install();
+  await context.route('**/api/sync*', route =>
+    route.fulfill({json: {unchanged: false, snapshot}}),
+  );
+  await openPage(page);
+  const engine = await engineFor(page);
+  await context.setOffline(true);
+  await engine.evaluate(e => e.startOfflineSession('basic', 900));
+  const running = await engine.evaluate(e => e.getState().localSession);
+  if (!running) throw new Error('Missing local session');
+  expect(running.pauses).toEqual([]);
+  await page.clock.fastForward(60_000);
+  await engine.evaluate(
+    (e, id) => e.pauseOfflineSession(id),
+    running.sessionId,
+  );
+  const paused = await engine.evaluate(e => e.getState().localSession);
+  expect(paused?.pauses).toHaveLength(1);
+  await expect(
+    engine.evaluate((e, id) => e.pauseOfflineSession(id), running.sessionId),
+  ).rejects.toThrow(/already paused/i);
+  await page.clock.fastForward(840_000);
+  await expect(
+    engine.evaluate((e, id) => e.completeOfflineSession(id), running.sessionId),
+  ).rejects.toThrow(/still running/i);
+  await page.clock.fastForward(300_000);
+  await expect(
+    engine.evaluate((e, id) => e.pauseOfflineSession(id), running.sessionId),
+  ).rejects.toThrow(/has finished/i);
+  await engine.evaluate(
+    (e, id) => e.completeOfflineSession(id),
+    running.sessionId,
+  );
+  expect(await engine.evaluate(e => e.getState().pending)).toMatchObject([
+    {type: 'offline_session_claim', sessionId: running.sessionId},
+  ]);
+});
+
+test('treats a stored session without pauses as unpaused', async ({
+  context,
+  page,
+}) => {
+  await page.clock.install();
+  await context.route('**/api/sync*', route =>
+    route.fulfill({json: {unchanged: false, snapshot}}),
+  );
+  await openPage(page);
+  const engine = await engineFor(page);
+  await context.setOffline(true);
+  await engine.evaluate(e => e.startOfflineSession('basic', 900));
+  const running = await engine.evaluate(e => e.getState().localSession);
+  if (!running) throw new Error('Missing local session');
+  await engine.evaluate(e => {
+    e.dispose();
+  });
+  await page.evaluate(async () => {
+    const open = indexedDB.open('chronostasis-sync:user_a', 1);
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => {
+        resolve(open.result);
+      };
+      open.onerror = () => {
+        reject(open.error ?? new Error('open failed'));
+      };
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('state', 'readwrite');
+      const store = tx.objectStore('state');
+      const read = store.get('localSession');
+      read.onsuccess = () => {
+        const legacy = read.result as Record<string, unknown>;
+        delete legacy['pauses'];
+        store.put(legacy, 'localSession');
+      };
+      tx.oncomplete = () => {
+        resolve();
+      };
+      tx.onerror = () => {
+        reject(tx.error ?? new Error('write failed'));
+      };
+    });
+    db.close();
+  });
+  const reopened = await engineFor(page);
+  expect(
+    await reopened.evaluate(e => e.getState().localSession?.pauses),
+  ).toEqual([]);
+  await page.clock.fastForward(900_000);
+  await reopened.evaluate(
+    (e, id) => e.completeOfflineSession(id),
+    running.sessionId,
+  );
+  expect(await reopened.evaluate(e => e.getState().localSession)).toBeNull();
+});

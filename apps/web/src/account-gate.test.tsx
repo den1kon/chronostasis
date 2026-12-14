@@ -128,6 +128,9 @@ function engineFixture(initial: Partial<SyncState> = {}) {
     cancelOfflineSession: vi.fn<SyncEngine['cancelOfflineSession']>(
       async () => {},
     ),
+    pauseOfflineSession: vi.fn<SyncEngine['pauseOfflineSession']>(
+      async () => {},
+    ),
   } satisfies SyncEngine;
   vi.mocked(createSyncEngine).mockReturnValueOnce(engine);
   return {
@@ -404,6 +407,7 @@ describe('gameplay', () => {
         chestId: chest.id,
         plannedDurationSeconds: 900,
         startedAt: new Date().toISOString(),
+        pauses: [],
       },
     });
     render(appAt());
@@ -516,7 +520,7 @@ describe('gameplay', () => {
     update({
       snapshot: {...account, userChests: [unlock]},
       pending: [],
-      localSession: {...running, sessionId: running.id},
+      localSession: {...running, sessionId: running.id, pauses: []},
       online: true,
     });
     expect(screen.getByText('Offline session')).toBeTruthy();
@@ -562,6 +566,7 @@ describe('gameplay', () => {
         chestId: chest.id,
         plannedDurationSeconds: 900,
         startedAt: offlineClaim.startedAt,
+        pauses: [],
       },
       pending: [earlierClaim],
       snapshot: {

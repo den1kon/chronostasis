@@ -1,4 +1,7 @@
-import {isRarityEligibleForDuration} from '@chronostasis/contracts';
+import {
+  isRarityEligibleForDuration,
+  sessionDeadlineMs,
+} from '@chronostasis/contracts';
 import {useState} from 'react';
 import {DurationDial} from './duration-dial';
 import {FocusTimer} from './focus-timer';
@@ -6,7 +9,7 @@ import {buttonStyle, panelStyle, secondaryButtonStyle} from './gameplay-styles';
 import {RewardItem} from './reward-item';
 import {Sprite} from './sprite';
 import {useAccountSync} from './sync-context';
-import {sessionDeadlineMs} from './sync-model';
+import {localPauses} from './sync-model';
 
 // Shown when a session's chest is missing from the cached catalogue; the
 // out-of-range cell renders an empty sprite frame.
@@ -69,6 +72,12 @@ export function FocusGameplay() {
     !pendingFinish || (earlyClaim && online) ? running : undefined;
   const active = localSession ?? activeOnline;
   const activeId = localSession?.sessionId ?? activeOnline?.id;
+  const activePauses = localSession
+    ? localPauses(localSession)
+    : snapshot.sessionPauses.filter(pause => pause.sessionId === activeId);
+  const pausePending = pending.some(
+    op => op.type === 'pause_session' && op.sessionId === activeId,
+  );
   const startAllowed =
     hasEligibleRewards &&
     (online
@@ -114,6 +123,20 @@ export function FocusGameplay() {
             plannedDurationSeconds,
           })
         : engine.startOfflineSession(chest.id, plannedDurationSeconds),
+    );
+  }
+
+  // Online pauses are stamped by the server, so they need a connection;
+  // a queued offline pause would start late.
+  function pause(sessionId: string) {
+    perform(() =>
+      localSession?.sessionId === sessionId
+        ? engine.pauseOfflineSession(sessionId)
+        : engine.submitOperation({
+            type: 'pause_session',
+            operationId: crypto.randomUUID(),
+            sessionId,
+          }),
     );
   }
 
@@ -165,7 +188,17 @@ export function FocusGameplay() {
         {active && activeId ? (
           <FocusTimer
             key={activeId}
-            deadline={sessionDeadlineMs(active)}
+            deadline={sessionDeadlineMs(active, activePauses)}
+            pauses={activePauses}
+            pausePending={pausePending}
+            pauseDisabledReason={
+              !localSession && !online
+                ? 'Connect to pause an online session.'
+                : null
+            }
+            onPause={() => {
+              pause(activeId);
+            }}
             chest={
               catalogue.chests.find(entry => entry.id === active.chestId) ??
               unknownChest
