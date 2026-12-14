@@ -96,7 +96,14 @@ export function FocusGameplay() {
       undefined,
     );
 
-  const [newReward, dismissReward] = useNewReward(lastReward);
+  // Sessions claimed from this page; only their rewards open the popup.
+  const [claimedSessionIds, setClaimedSessionIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const [newReward, dismissReward] = useNewReward(
+    lastReward,
+    claimedSessionIds,
+  );
 
   function perform(action: () => Promise<void>) {
     setActionError(null);
@@ -144,6 +151,8 @@ export function FocusGameplay() {
   }
 
   function finish(type: 'claim_reward' | 'cancel_session', sessionId: string) {
+    if (type === 'claim_reward')
+      setClaimedSessionIds(previous => new Set(previous).add(sessionId));
     perform(() => {
       if (localSession?.sessionId !== sessionId) {
         return engine.submitOperation({

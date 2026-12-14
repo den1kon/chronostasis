@@ -98,4 +98,17 @@ describe('DurationDial', () => {
     fireEvent.pointerDown(svg, {clientX: 200, clientY: 100, pointerId: 1});
     expect(onChange).toHaveBeenLastCalledWith(55);
   });
+
+  it('ignores presses on the chest in the centre', () => {
+    const onChange = vi.fn();
+    const {container} = render(<DurationDial value={25} onChange={onChange} />);
+    const svg = container.querySelector('svg');
+    if (!svg) throw new Error('missing dial');
+    svg.setPointerCapture = () => {};
+    svg.getBoundingClientRect = () =>
+      ({left: 0, top: 0, width: 200, height: 200}) as DOMRect;
+    fireEvent.pointerDown(svg, {clientX: 110, clientY: 120, pointerId: 1});
+    fireEvent.pointerMove(svg, {clientX: 150, clientY: 100, pointerId: 1});
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

@@ -86,9 +86,24 @@ describe('RewardDialog', () => {
 });
 
 describe('useNewReward', () => {
+  const claimedHere: ReadonlySet<string> = new Set([
+    '11111111-1111-4111-8111-111111111111',
+  ]);
+
+  it('ignores a reward from a session this page did not claim', () => {
+    const {result, rerender} = renderHook(
+      ({last}: {last: ProjectedItem | undefined}) =>
+        useNewReward(last, new Set<string>()),
+      {initialProps: {last: reward('old')}},
+    );
+    rerender({last: reward('synced-from-phone')});
+    expect(result.current[0]).toBeNull();
+  });
+
   it('does not open for rewards that existed on load', () => {
     const {result, rerender} = renderHook(
-      ({last}: {last: ProjectedItem | undefined}) => useNewReward(last),
+      ({last}: {last: ProjectedItem | undefined}) =>
+        useNewReward(last, claimedHere),
       {initialProps: {last: reward('old')}},
     );
     expect(result.current[0]).toBeNull();
@@ -101,7 +116,8 @@ describe('useNewReward', () => {
 
   it('opens for the first reward of a new account', () => {
     const {result, rerender} = renderHook(
-      ({last}: {last: ProjectedItem | undefined}) => useNewReward(last),
+      ({last}: {last: ProjectedItem | undefined}) =>
+        useNewReward(last, claimedHere),
       {initialProps: {last: undefined as ProjectedItem | undefined}},
     );
     expect(result.current[0]).toBeNull();

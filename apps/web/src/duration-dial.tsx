@@ -17,6 +17,7 @@ const SIZE = 200;
 const CENTRE = SIZE / 2;
 const RADIUS = 84;
 const TRACK_WIDTH = 12;
+const INNER_HIT_RADIUS = RADIUS - TRACK_WIDTH * 2;
 
 function pointOnRing(angle: number, radius = RADIUS) {
   const radians = (angle * Math.PI) / 180;
@@ -61,6 +62,16 @@ export function DurationDial({
   }
 
   function onPointerDown(event: PointerEvent<SVGSVGElement>) {
+    // Only the ring responds; presses on the chest and minutes in the centre
+    // must not change the duration.
+    const rect = event.currentTarget.getBoundingClientRect();
+    const scale = SIZE / rect.width;
+    const distance =
+      Math.hypot(
+        event.clientX - (rect.left + rect.width / 2),
+        event.clientY - (rect.top + rect.height / 2),
+      ) * scale;
+    if (distance < INNER_HIT_RADIUS) return;
     dragging.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     onChange(angleToMinutes(pointerAngle(event)));
