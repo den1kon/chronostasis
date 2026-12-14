@@ -105,7 +105,9 @@ test('unlocks the free chest offline, syncs an unverified reward, then starts an
   await expect(page.getByText('Offline', {exact: true})).toBeVisible();
   await page.getByRole('button', {name: 'Unlock chest'}).click();
   await expect(page.getByText('Purchase pending', {exact: true})).toBeVisible();
-  await page.getByLabel('Duration').selectOption('15');
+  const duration = page.getByRole('slider', {name: 'Duration'});
+  await duration.press('Home');
+  await expect(duration).toHaveAttribute('aria-valuenow', '15');
   await page.getByRole('button', {name: 'Start focus'}).click();
   await expect(page.getByText('Offline session', {exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Claim reward'})).toBeDisabled();
@@ -185,7 +187,9 @@ test('queues an online session claim offline and receives one verified server re
       (await syncedOperations(await purchaseResponse)).outcomes,
     ).toMatchObject([{type: 'buy_chest', status: 'accepted'}]);
   }
-  await page.getByLabel('Duration').selectOption('15');
+  const duration = page.getByRole('slider', {name: 'Duration'});
+  await duration.press('Home');
+  await expect(duration).toHaveAttribute('aria-valuenow', '15');
   const startedResponse = syncResponse(page, 'POST');
   await page.getByRole('button', {name: 'Start focus'}).click();
   const started = await syncedOperations(await startedResponse);

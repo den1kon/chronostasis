@@ -1,5 +1,6 @@
 import {isRarityEligibleForDuration} from '@chronostasis/contracts';
 import {useState} from 'react';
+import {DurationDial} from './duration-dial';
 import {FocusTimer} from './focus-timer';
 import {buttonStyle, panelStyle, secondaryButtonStyle} from './gameplay-styles';
 import {RewardItem} from './reward-item';
@@ -10,7 +11,6 @@ import {sessionDeadlineMs} from './sync-model';
 // Shown when a session's chest is missing from the cached catalogue; the
 // out-of-range cell renders an empty sprite frame.
 const unknownChest = {name: 'Focus chest', spriteX: -1, spriteY: -1};
-const durations = Array.from({length: 34}, (_, index) => 15 + index * 5);
 const selectStyle =
   'w-full rounded-lg border border-outline bg-forest p-2.5 text-parchment focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf';
 
@@ -189,13 +189,6 @@ export function FocusGameplay() {
               </p>
               {chest ? (
                 <>
-                  <Sprite
-                    sheet="chests"
-                    x={chest.spriteX}
-                    y={chest.spriteY}
-                    label={chest.name}
-                    scale={6}
-                  />
                   <label className="block space-y-1.5">
                     <span className="block text-sm font-semibold">Chest</span>
                     <select
@@ -245,29 +238,23 @@ export function FocusGameplay() {
                       </>
                     )}
                   </div>
-                  <label className="block space-y-1.5">
-                    <span className="block text-sm font-semibold">
-                      Duration
-                    </span>
-                    <select
-                      className={selectStyle}
-                      value={duration}
-                      aria-describedby={
-                        hasEligibleRewards
-                          ? undefined
-                          : 'focus-reward-eligibility'
-                      }
-                      onChange={event => {
-                        setDuration(Number(event.target.value));
-                      }}
-                    >
-                      {durations.map(minutes => (
-                        <option value={minutes} key={minutes}>
-                          {minutes} minutes
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <DurationDial
+                    value={duration}
+                    onChange={setDuration}
+                    describedBy={
+                      hasEligibleRewards
+                        ? undefined
+                        : 'focus-reward-eligibility'
+                    }
+                  >
+                    <Sprite
+                      sheet="chests"
+                      x={chest.spriteX}
+                      y={chest.spriteY}
+                      label={chest.name}
+                      scale={5}
+                    />
+                  </DurationDial>
                   {!hasEligibleRewards && (
                     <p
                       id="focus-reward-eligibility"
