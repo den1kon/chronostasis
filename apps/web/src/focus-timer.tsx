@@ -1,9 +1,10 @@
 import {useEffect, useState} from 'react';
 import {buttonStyle, secondaryButtonStyle} from './gameplay-styles';
+import {Sprite} from './sprite';
 
 export function FocusTimer({
   deadline,
-  chestName,
+  chest,
   offline,
   busy,
   claimPending,
@@ -11,7 +12,7 @@ export function FocusTimer({
   onCancel,
 }: {
   deadline: number;
-  chestName: string;
+  chest: {name: string; spriteX: number; spriteY: number};
   offline: boolean;
   busy: boolean;
   claimPending: boolean;
@@ -38,7 +39,16 @@ export function FocusTimer({
       <p className="text-sm font-semibold text-leaf">
         {offline ? 'Offline session' : 'Online session'}
       </p>
-      <p className="mt-2 text-parchment/80">{chestName}</p>
+      <div className="mt-3">
+        <Sprite
+          sheet="chests"
+          x={chest.spriteX}
+          y={chest.spriteY}
+          label={chest.name}
+          scale={6}
+        />
+      </div>
+      <p className="mt-2 text-parchment/80">{chest.name}</p>
       <p
         role="timer"
         aria-label="Focus time remaining"

@@ -3,9 +3,13 @@ import {useState} from 'react';
 import {FocusTimer} from './focus-timer';
 import {buttonStyle, panelStyle, secondaryButtonStyle} from './gameplay-styles';
 import {RewardItem} from './reward-item';
+import {Sprite} from './sprite';
 import {useAccountSync} from './sync-context';
 import {sessionDeadlineMs} from './sync-model';
 
+// Shown when a session's chest is missing from the cached catalogue; the
+// out-of-range cell renders an empty sprite frame.
+const unknownChest = {name: 'Focus chest', spriteX: -1, spriteY: -1};
 const durations = Array.from({length: 34}, (_, index) => 15 + index * 5);
 const selectStyle =
   'w-full rounded-lg border border-outline bg-forest p-2.5 text-parchment focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf';
@@ -162,9 +166,9 @@ export function FocusGameplay() {
           <FocusTimer
             key={activeId}
             deadline={sessionDeadlineMs(active)}
-            chestName={
-              catalogue.chests.find(entry => entry.id === active.chestId)
-                ?.name ?? 'Focus chest'
+            chest={
+              catalogue.chests.find(entry => entry.id === active.chestId) ??
+              unknownChest
             }
             offline={Boolean(localSession)}
             busy={busy}
@@ -185,6 +189,13 @@ export function FocusGameplay() {
               </p>
               {chest ? (
                 <>
+                  <Sprite
+                    sheet="chests"
+                    x={chest.spriteX}
+                    y={chest.spriteY}
+                    label={chest.name}
+                    scale={6}
+                  />
                   <label className="block space-y-1.5">
                     <span className="block text-sm font-semibold">Chest</span>
                     <select
