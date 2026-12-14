@@ -342,5 +342,10 @@ test('shows the locked Royal chest, its drops and drop rates in the store', asyn
   await page.keyboard.press('Escape');
   await expect(details).toBeHidden();
   await expect(royal).toBeFocused();
+  await royal.click();
+  await expect(details).toBeVisible();
+  await page.mouse.click(4, 4);
+  await expect(details).toBeHidden();
+  await expect(royal).toBeFocused();
   await assertMobileWidth(page);
 });

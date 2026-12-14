@@ -6,6 +6,13 @@ import {flush, renderPage, snapshotFixture} from './ui-test-fixtures';
 
 afterEach(cleanup);
 
+function clickOutside(dialog: HTMLElement) {
+  dialog.getBoundingClientRect = () =>
+    ({left: 100, top: 100, right: 300, bottom: 300}) as DOMRect;
+  fireEvent.pointerDown(dialog, {clientX: 20, clientY: 20});
+  fireEvent.click(dialog, {clientX: 20, clientY: 20});
+}
+
 const unlockedBasic = {
   chestId: 'basic-chest',
   unlockedAt: '2026-01-01T00:00:00.000Z',
@@ -173,6 +180,13 @@ describe('ChestsView', () => {
     renderPage(<ChestsView />);
     const dialog = openChest('Gold chest');
     fireEvent(dialog, new Event('cancel', {cancelable: true}));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(card('Gold chest'));
+  });
+
+  it('closes when clicking outside and returns focus to the card', () => {
+    renderPage(<ChestsView />);
+    clickOutside(openChest('Gold chest'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(card('Gold chest'));
   });

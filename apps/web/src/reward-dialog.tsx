@@ -1,12 +1,13 @@
 import type {UserSnapshot} from '@chronostasis/contracts';
-import {useEffect, useRef} from 'react';
 import {buttonStyle} from './gameplay-styles';
 import {RewardItem} from './reward-item';
 import {Sprite} from './sprite';
 import type {ProjectedItem} from './sync-model';
+import {useModalDialog} from './use-modal-dialog';
 
 // Modal shown once a claim produces a reward. It opens as a native modal
-// dialog (focus trapped, Escape closes) and is labelled by the item name.
+// dialog (focus trapped; Escape or a click outside closes it) and is
+// labelled by the item name.
 export function RewardDialog({
   item,
   catalogueItem,
@@ -16,29 +17,15 @@ export function RewardDialog({
   catalogueItem: UserSnapshot['catalogue']['items'][number] | undefined;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (item && element && !element.open) element.showModal();
-  }, [item]);
-
-  // Close the native modal first: while it is open the rest of the page is
-  // inert, so the caller could not move focus back out of it.
-  const close = () => {
-    dialog.current?.close();
-    onClose();
-  };
+  const {ref, close, dialogProps} = useModalDialog(item !== null, onClose);
 
   if (!item) return null;
   const name = catalogueItem?.name ?? 'Unknown item';
   return (
     <dialog
-      ref={dialog}
+      ref={ref}
+      {...dialogProps}
       aria-label={name}
-      onCancel={event => {
-        event.preventDefault();
-        close();
-      }}
       className="m-auto w-[min(22rem,calc(100%-2rem))] rounded-2xl border border-outline bg-forest p-6 text-parchment backdrop:bg-black/60"
     >
       <p className="text-sm font-semibold text-leaf">Chest opened</p>

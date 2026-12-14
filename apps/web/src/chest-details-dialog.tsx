@@ -1,9 +1,9 @@
 import type {UserSnapshot} from '@chronostasis/contracts';
-import {useEffect, useRef} from 'react';
 import {buttonStyle} from './gameplay-styles';
 import {rarityFrame} from './rarity-style';
 import {Sprite} from './sprite';
 import {chestDropTable, descriptionText, rarityOdds} from './ui-model';
+import {useModalDialog} from './use-modal-dialog';
 
 type Catalogue = UserSnapshot['catalogue'];
 export type StoreChestStatus = 'unlocked' | 'pending' | 'locked';
@@ -12,7 +12,7 @@ const capitalize = (text: string) =>
   `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 // Store popup for one chest: price and purchase, the items it can drop, and
-// a closed-by-default drop-rates accordion. Escape and the close button call
+// a closed-by-default drop-rates accordion. Escape, a click outside and the close button call
 // onClose after closing the native modal so the caller can restore focus.
 export function ChestDetailsDialog({
   chest,
@@ -33,19 +33,9 @@ export function ChestDetailsDialog({
   onBuy: (chestId: string) => void;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (chest && element && !element.open) element.showModal();
-  }, [chest]);
+  const {ref, close, dialogProps} = useModalDialog(chest !== null, onClose);
 
   if (!chest) return null;
-  // Close the native modal first: while it is open the rest of the page is
-  // inert, so the caller could not move focus back out of it.
-  const close = () => {
-    dialog.current?.close();
-    onClose();
-  };
   const drops = chestDropTable(catalogue, chest.id);
   const description = descriptionText(chest.description);
   const priceLabel =
@@ -54,12 +44,9 @@ export function ChestDetailsDialog({
 
   return (
     <dialog
-      ref={dialog}
+      ref={ref}
+      {...dialogProps}
       aria-labelledby="chest-details-heading"
-      onCancel={event => {
-        event.preventDefault();
-        close();
-      }}
       className="m-auto max-h-[calc(100%-2rem)] w-[min(34rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-outline bg-forest p-6 text-parchment backdrop:bg-black/60"
     >
       <div className="flex items-start justify-between gap-4">

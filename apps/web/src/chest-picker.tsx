@@ -1,7 +1,7 @@
 import type {UserSnapshot} from '@chronostasis/contracts';
-import {useEffect, useRef} from 'react';
 import {rarityFrame} from './rarity-style';
 import {Sprite} from './sprite';
+import {useModalDialog} from './use-modal-dialog';
 
 type Catalogue = UserSnapshot['catalogue'];
 
@@ -16,7 +16,8 @@ function statusLabel(status: ChestStatus) {
 }
 
 // Modal grid of chest cards. Picking a card reports the chest and closes;
-// Escape closes without a change. Unlocking stays on the Focus form.
+// Escape or a click outside closes without a change. Unlocking stays on the
+// Focus form.
 export function ChestPicker({
   open,
   chests,
@@ -36,28 +37,14 @@ export function ChestPicker({
   onSelect: (chestId: string) => void;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (open && element && !element.open) element.showModal();
-  }, [open]);
-
-  // Close the native modal first: while it is open the rest of the page is
-  // inert, so the caller could not move focus back out of it.
-  const close = () => {
-    dialog.current?.close();
-    onClose();
-  };
+  const {ref, close, dialogProps} = useModalDialog(open, onClose);
 
   if (!open) return null;
   return (
     <dialog
-      ref={dialog}
+      ref={ref}
+      {...dialogProps}
       aria-labelledby="chest-picker-heading"
-      onCancel={event => {
-        event.preventDefault();
-        close();
-      }}
       className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-2xl border border-outline bg-forest p-6 text-parchment backdrop:bg-black/60"
     >
       <div className="flex items-center justify-between gap-4">

@@ -11,6 +11,13 @@ import {ChestPicker, type ChestStatus} from './chest-picker';
 
 afterEach(cleanup);
 
+function clickOutside(dialog: HTMLElement) {
+  dialog.getBoundingClientRect = () =>
+    ({left: 100, top: 100, right: 300, bottom: 300}) as DOMRect;
+  fireEvent.pointerDown(dialog, {clientX: 20, clientY: 20});
+  fireEvent.click(dialog, {clientX: 20, clientY: 20});
+}
+
 const chests = [
   {
     id: 'basic-chest',
@@ -138,6 +145,14 @@ describe('ChestPicker', () => {
     expect(within(gold).getByText('Not enough coins')).toBeTruthy();
     const basic = within(dialog).getByRole('button', {name: /Basic chest/});
     expect(within(basic).getByText('Purchase pending')).toBeTruthy();
+  });
+
+  it('closes without selecting when clicking outside', () => {
+    const onSelect = vi.fn();
+    const onClose = vi.fn();
+    clickOutside(renderPicker({onSelect, onClose}));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('renders nothing while closed', () => {
