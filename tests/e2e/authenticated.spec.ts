@@ -113,7 +113,10 @@ test('unlocks the free chest offline, syncs an unverified reward, then starts an
   await expect(page.getByRole('button', {name: 'Claim reward'})).toBeDisabled();
   await ageOfflineSession(page, initial.user.id);
   await page.getByRole('button', {name: 'Claim reward'}).click();
-  await expect(page.getByText('Pending sync', {exact: true})).toBeVisible();
+  const reward = page.getByRole('dialog');
+  await expect(reward.getByText('Pending sync', {exact: true})).toBeVisible();
+  await reward.getByRole('button', {name: 'Collect'}).click();
+  await expect(reward).toBeHidden();
   await page.getByRole('link', {name: 'Inventory'}).click();
   const offlineItem = page
     .getByRole('listitem')
@@ -290,4 +293,11 @@ test('claims after a paused online session finishes', async ({page}) => {
   expect((await syncedOperations(await claimResponse)).outcomes).toMatchObject([
     {type: 'claim_reward', status: 'accepted'},
   ]);
+  const reward = page.getByRole('dialog');
+  await expect(reward.getByText('Verified', {exact: true})).toBeVisible();
+  await reward.getByRole('button', {name: 'Collect'}).click();
+  await expect(reward).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('button', {name: 'Start focus'})).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

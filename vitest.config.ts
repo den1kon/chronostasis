@@ -10,5 +10,6 @@ export default defineConfig({
     ],
     exclude: [...configDefaults.exclude, '**/*.integration.test.{ts,tsx}'],
     passWithNoTests: false,
+    setupFiles: ['apps/web/src/test-setup.ts'],
   },
 });

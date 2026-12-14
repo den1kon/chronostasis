@@ -6,10 +6,11 @@ import {useState} from 'react';
 import {DurationDial} from './duration-dial';
 import {FocusTimer} from './focus-timer';
 import {buttonStyle, panelStyle, secondaryButtonStyle} from './gameplay-styles';
-import {RewardItem} from './reward-item';
+import {RewardDialog} from './reward-dialog';
 import {Sprite} from './sprite';
 import {useAccountSync} from './sync-context';
 import {localPauses} from './sync-model';
+import {useNewReward} from './use-new-reward';
 
 // Shown when a session's chest is missing from the cached catalogue; the
 // out-of-range cell renders an empty sprite frame.
@@ -95,6 +96,8 @@ export function FocusGameplay() {
       undefined,
     );
 
+  const [newReward, dismissReward] = useNewReward(lastReward);
+
   function perform(action: () => Promise<void>) {
     setActionError(null);
     setBusy(true);
@@ -158,7 +161,11 @@ export function FocusGameplay() {
   return (
     <>
       <section aria-labelledby="focus-heading" className={panelStyle}>
-        <h2 id="focus-heading" className="text-2xl font-semibold">
+        <h2
+          id="focus-heading"
+          tabIndex={-1}
+          className="text-2xl font-semibold focus:outline-none"
+        >
           {active ? 'Your focus session' : 'Your next focus session'}
         </h2>
         {pendingStart && (
@@ -324,19 +331,16 @@ export function FocusGameplay() {
           </p>
         )}
       </section>
-      {lastReward && (
-        <section aria-labelledby="latest-reward-heading" className={panelStyle}>
-          <h2 id="latest-reward-heading" className="mb-4 text-xl font-semibold">
-            Latest reward
-          </h2>
-          <RewardItem
-            item={lastReward}
-            catalogueItem={catalogue.items.find(
-              entry => entry.id === lastReward.itemId,
-            )}
-          />
-        </section>
-      )}
+      <RewardDialog
+        item={newReward}
+        catalogueItem={catalogue.items.find(
+          entry => entry.id === newReward?.itemId,
+        )}
+        onClose={() => {
+          dismissReward();
+          document.getElementById('focus-heading')?.focus();
+        }}
+      />
     </>
   );
 }
