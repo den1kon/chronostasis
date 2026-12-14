@@ -83,6 +83,7 @@ const snapshot = {
       endedAt,
     },
   ],
+  sessionPauses: [{sessionId, pausedAt: '2026-11-09T10:05:00.000Z'}],
 };
 
 describe('sync operation contracts', () => {
@@ -92,6 +93,7 @@ describe('sync operation contracts', () => {
     {operationId, type: 'claim_reward', sessionId},
     {operationId, type: 'cancel_session', sessionId},
     offlineClaim,
+    {operationId, type: 'pause_session', sessionId},
   ])('accepts the $type operation', operation => {
     expect(SyncOperationSchema.parse(operation)).toEqual(operation);
   });
@@ -113,6 +115,8 @@ describe('sync operation contracts', () => {
     {...offlineClaim, startedAt: '2026-11-09T10:00:00.1230Z'},
     {...offlineClaim, endedAt: '2026-11-09T10:15:00.123000Z'},
     {...offlineClaim, endedAt: '2026-11-09T11:15:00.000+01:00'},
+    {operationId, type: 'pause_session', sessionId, pausedAt: startedAt},
+    {operationId, type: 'pause_session', sessionId: 'invalid'},
   ])('rejects an invalid operation: %j', operation => {
     expect(SyncOperationSchema.safeParse(operation).success).toBe(false);
   });
@@ -174,6 +178,21 @@ describe('sync request contracts', () => {
 });
 
 describe('sync response contracts', () => {
+  it('requires the session pause list', () => {
+    const withoutPauses: Record<string, unknown> = {...snapshot};
+    delete withoutPauses['sessionPauses'];
+    expect(UserSnapshotSchema.safeParse(withoutPauses).success).toBe(false);
+  });
+
+  it('rejects an invalid pause time', () => {
+    expect(
+      UserSnapshotSchema.safeParse({
+        ...snapshot,
+        sessionPauses: [{sessionId, pausedAt: 'yesterday'}],
+      }).success,
+    ).toBe(false);
+  });
+
   it('parses the complete public snapshot', () => {
     expect(UserSnapshotSchema.parse(snapshot)).toEqual(snapshot);
   });

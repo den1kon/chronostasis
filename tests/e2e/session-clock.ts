@@ -1,7 +1,8 @@
 import type {Page} from '@playwright/test';
 import {createDatabase} from '../../packages/db/src/client.js';
 
-// Advance just the selected server timer in the isolated Compose test database.
+// Advance just the selected server timer in the isolated Compose test database,
+// past its planned duration plus five minutes per recorded pause.
 export async function ageOnlineSession(userId: string, sessionId: string) {
   if (
     process.env['E2E_RUN_MODE'] !== 'authenticated' ||
@@ -21,7 +22,11 @@ export async function ageOnlineSession(userId: string, sessionId: string) {
         SELECT id FROM users WHERE id = $1::uuid FOR UPDATE
       ), aged AS (
         UPDATE focus_sessions AS session
-        SET started_at = clock_timestamp() - (session.planned_duration_seconds + 1) * interval '1 second'
+        SET started_at = clock_timestamp() - (
+          session.planned_duration_seconds
+          + 300 * (SELECT count(*) FROM focus_session_pauses AS pause WHERE pause.session_id = session.id)
+          + 1
+        ) * interval '1 second'
         FROM owner
         WHERE session.user_id = owner.id AND session.id = $2::uuid
           AND session.origin = 'online' AND session.status = 'running'

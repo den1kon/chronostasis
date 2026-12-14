@@ -152,6 +152,7 @@ describe('sync API', () => {
       user: {id: user.id, coins: 0},
       catalogue: {chests: [], items: [], chestItems: []},
       sessions: [],
+      sessionPauses: [],
       items: [],
       userChests: [],
     };

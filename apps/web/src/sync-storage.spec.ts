@@ -32,6 +32,7 @@ const snapshot: UserSnapshot = {
   userChests: [{chestId: 'basic', unlockedAt: '2026-01-01T00:00:00Z'}],
   items: [],
   sessions: [],
+  sessionPauses: [],
 };
 const buy = (): SyncOperation => ({
   type: 'buy_chest',
@@ -1356,3 +1357,47 @@ for (const retry of ['none', 'token', 'early', 'completed'] as const) {
     ]);
   });
 }
+
+test('reads a snapshot cached before session pauses existed as having none', async ({
+  page,
+}) => {
+  await openPage(page);
+  const result = await page.evaluate(async encoded => {
+    const legacy: Record<string, unknown> = JSON.parse(encoded) as UserSnapshot;
+    delete legacy['sessionPauses'];
+    const open = indexedDB.open('chronostasis-sync:user_a', 1);
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore('state');
+      open.result.createObjectStore('outbox', {autoIncrement: true});
+    };
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      open.onsuccess = () => {
+        resolve(open.result);
+      };
+      open.onerror = () => {
+        reject(open.error ?? new Error('open failed'));
+      };
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('state', 'readwrite');
+      tx.objectStore('state').put(legacy, 'snapshot');
+      tx.oncomplete = () => {
+        resolve();
+      };
+      tx.onerror = () => {
+        reject(tx.error ?? new Error('write failed'));
+      };
+    });
+    db.close();
+    const path = '/src/sync-store.ts';
+    const {openSyncStore} = (await import(
+      path
+    )) as typeof import('./sync-store');
+    const store = await openSyncStore('user_a');
+    const cached = await store.loadCachedSnapshot();
+    const state = await store.readState();
+    store.close();
+    return [cached?.sessionPauses, state.snapshot?.sessionPauses];
+  }, JSON.stringify(snapshot));
+  expect(result).toEqual([[], []]);
+});

@@ -64,6 +64,7 @@ export const snapshotFixture = (patch: Partial<Snapshot> = {}): Snapshot => ({
   userChests: [],
   items: [],
   sessions: [],
+  sessionPauses: [],
   ...patch,
 });
 

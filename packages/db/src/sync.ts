@@ -1,6 +1,7 @@
 import {randomInt} from 'node:crypto';
 import {
   isRarityEligibleForDuration,
+  PAUSE_DURATION_SECONDS,
   selectChestReward,
   SyncOperationSchema,
 } from '../../contracts/src/index.js';
@@ -14,6 +15,7 @@ import type {Database} from './client.js';
 import {
   chestItems,
   chests,
+  focusSessionPauses,
   focusSessions,
   items,
   userChests,
@@ -185,6 +187,53 @@ async function cancelSession(
   return {status: 'accepted', sessionId: session.id};
 }
 
+// Server-side twin of `sessionDeadlineMs`: the planned duration plus one fixed
+// pause length per recorded pause, compared in PostgreSQL time.
+const sessionDeadline = sql`${focusSessions.startedAt} + (${focusSessions.plannedDurationSeconds} + ${PAUSE_DURATION_SECONDS} * (select count(*) from ${focusSessionPauses} where ${focusSessionPauses.sessionId} = ${focusSessions.id})) * interval '1 second'`;
+
+// Records a pause stamped with database time. Replays are found by operation
+// ID, so a retry after a lost response never adds a second pause.
+async function pauseSession(
+  tx: Transaction,
+  op: Operation<'pause_session'>,
+  session?: Session,
+): Promise<Result> {
+  const [replay] = await tx
+    .select({sessionId: focusSessionPauses.sessionId})
+    .from(focusSessionPauses)
+    .where(eq(focusSessionPauses.operationId, op.operationId));
+  if (replay && replay.sessionId === session?.id)
+    return {status: 'already_processed', sessionId: session.id};
+  if (replay || session?.origin !== 'online' || session.status !== 'running')
+    throw new OperationRejected(
+      'session_not_running',
+      'Only a running session can be paused.',
+    );
+  const [state] = await tx
+    .select({
+      paused: sql<boolean>`exists (select 1 from ${focusSessionPauses} where ${focusSessionPauses.sessionId} = ${focusSessions.id} and ${focusSessionPauses.pausedAt} + ${PAUSE_DURATION_SECONDS} * interval '1 second' > clock_timestamp())`,
+      finished: sql<boolean>`clock_timestamp() >= ${sessionDeadline}`,
+    })
+    .from(focusSessions)
+    .where(eq(focusSessions.id, session.id));
+  if (state?.paused)
+    throw new OperationRejected(
+      'session_already_paused',
+      'This session is already paused.',
+    );
+  if (!state || state.finished)
+    throw new OperationRejected(
+      'session_finished',
+      'This session has already finished.',
+    );
+  await tx.insert(focusSessionPauses).values({
+    sessionId: session.id,
+    pausedAt: sql`clock_timestamp()`,
+    operationId: op.operationId,
+  });
+  return {status: 'accepted', sessionId: session.id};
+}
+
 async function claimReward(
   tx: Transaction,
   userId: string,
@@ -217,7 +266,7 @@ async function claimReward(
   // Compare inside PostgreSQL to preserve the server-recorded start's full precision.
   const [elapsed] = await tx
     .select({
-      ready: sql<boolean>`clock_timestamp() >= ${focusSessions.startedAt} + ${focusSessions.plannedDurationSeconds} * interval '1 second'`,
+      ready: sql<boolean>`clock_timestamp() >= ${sessionDeadline}`,
     })
     .from(focusSessions)
     .where(eq(focusSessions.id, session.id));
@@ -375,6 +424,8 @@ async function applyOperation(
       return cancelSession(tx, user.id, session);
     case 'offline_session_claim':
       return offlineClaim(tx, user.id, op, session);
+    case 'pause_session':
+      return pauseSession(tx, op, session);
   }
 }
 

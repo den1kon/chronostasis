@@ -121,8 +121,18 @@ export async function openSyncStore(userId: string) {
       throw error;
     }
   }
+  // Snapshots cached before CHR-18 have no `sessionPauses`. The server may
+  // answer "unchanged" for them indefinitely, and no pause can predate the
+  // field, so an absent list means no pauses.
+  async function readSnapshot(state: IDBObjectStore) {
+    const cached = await readValue<
+      Omit<UserSnapshot, 'sessionPauses'> &
+        Partial<Pick<UserSnapshot, 'sessionPauses'>>
+    >(state, 'snapshot');
+    return cached && {...cached, sessionPauses: cached.sessionPauses ?? []};
+  }
   async function install(state: IDBObjectStore, snapshot: UserSnapshot) {
-    const cached = await readValue<UserSnapshot>(state, 'snapshot');
+    const cached = await readSnapshot(state);
     if (cached && cached.user.id !== snapshot.user.id)
       throw new Error('The server returned a different account.');
     if (!cached || snapshot.revision >= cached.revision)
@@ -139,9 +149,7 @@ export async function openSyncStore(userId: string) {
         await request(state.put(locked, 'authLocked'));
       }),
     loadCachedSnapshot: () =>
-      transaction('readonly', state =>
-        readValue<UserSnapshot>(state, 'snapshot'),
-      ),
+      transaction('readonly', state => readSnapshot(state)),
     saveSnapshot: (snapshot: UserSnapshot) =>
       transaction('readwrite', state => install(state, snapshot)),
     enqueueOperation: (op: SyncOperation) =>
@@ -160,7 +168,7 @@ export async function openSyncStore(userId: string) {
       transaction('readonly', async (state, outbox): Promise<StoredState> => {
         const [snapshot, pending, localSession, outcomes, authLocked] =
           await Promise.all([
-            readValue<UserSnapshot>(state, 'snapshot'),
+            readSnapshot(state),
             request(outbox.getAll()),
             readValue<NonNullable<StoredState['localSession']>>(
               state,

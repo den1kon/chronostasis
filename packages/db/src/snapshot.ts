@@ -7,6 +7,7 @@ import type {Database} from './client.js';
 import {
   chestItems,
   chests,
+  focusSessionPauses,
   focusSessions,
   items,
   userChests,
@@ -101,6 +102,18 @@ export function readUserSnapshot(
         .from(focusSessions)
         .where(eq(focusSessions.userId, user.id))
         .orderBy(focusSessions.id);
+      const sessionPauses = await tx
+        .select({
+          sessionId: focusSessionPauses.sessionId,
+          pausedAt: utcTimestamp(focusSessionPauses.pausedAt),
+        })
+        .from(focusSessionPauses)
+        .innerJoin(
+          focusSessions,
+          eq(focusSessions.id, focusSessionPauses.sessionId),
+        )
+        .where(eq(focusSessions.userId, user.id))
+        .orderBy(focusSessionPauses.sessionId, focusSessionPauses.pausedAt);
       return {
         revision: user.revision,
         catalogueVersion: createHash('sha256')
@@ -111,6 +124,7 @@ export function readUserSnapshot(
         userChests: unlocks,
         items: inventory,
         sessions,
+        sessionPauses,
       };
     },
     {isolationLevel: 'repeatable read', accessMode: 'read only'},

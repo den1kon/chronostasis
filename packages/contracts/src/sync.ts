@@ -44,6 +44,7 @@ export const SyncOperationSchema = z.discriminatedUnion('type', [
   z.strictObject({...startDetails, type: z.literal('start_session')}),
   z.strictObject({...sessionOperation, type: z.literal('claim_reward')}),
   z.strictObject({...sessionOperation, type: z.literal('cancel_session')}),
+  z.strictObject({...sessionOperation, type: z.literal('pause_session')}),
   z.strictObject({
     ...startDetails,
     type: z.literal('offline_session_claim'),
@@ -62,6 +63,7 @@ export const SyncOperationTypeSchema = z.enum([
   'claim_reward',
   'cancel_session',
   'offline_session_claim',
+  'pause_session',
 ] satisfies SyncOperation['type'][]);
 
 // The server validates each entry separately so one rejection can preserve the batch order.
@@ -145,6 +147,10 @@ export const UserSnapshotSchema = z.strictObject({
       startedAt: timestamp,
       endedAt: timestamp.nullable(),
     }),
+  ),
+  // One row per pause; each lasts PAUSE_DURATION_SECONDS from pausedAt.
+  sessionPauses: z.array(
+    z.strictObject({sessionId: entityId, pausedAt: timestamp}),
   ),
 });
 

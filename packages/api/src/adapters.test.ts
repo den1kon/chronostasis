@@ -17,6 +17,7 @@ const snapshot = {
   userChests: [],
   items: [],
   sessions: [],
+  sessionPauses: [],
 };
 const realHandler = createApiHandler({
   authenticate: request =>
