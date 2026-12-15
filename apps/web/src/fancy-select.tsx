@@ -3,7 +3,6 @@ import {useEffect, useId, useRef, useState, type KeyboardEvent} from 'react';
 export type FancyOption<T extends string> = {
   value: T;
   label: string;
-  icon?: string;
 };
 
 // Styled single-choice dropdown following the WAI-ARIA "select-only combobox"
@@ -103,7 +102,6 @@ export function FancySelect<T extends string>({
         className="flex min-w-40 cursor-pointer items-center gap-2 rounded-xl border border-outline bg-gradient-to-b from-parchment/10 to-parchment/0 px-3 py-2 text-sm font-semibold text-parchment shadow-sm transition select-none hover:border-leaf/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
       >
         <span className="text-parchment/60">{label}:</span>
-        {current?.icon && <span aria-hidden="true">{current.icon}</span>}
         <span>{current?.label}</span>
         <svg
           viewBox="0 0 16 16"
@@ -143,7 +141,6 @@ export function FancySelect<T extends string>({
                   index === active ? 'bg-parchment/10' : ''
                 } ${selected ? 'font-semibold text-leaf' : 'text-parchment'}`}
               >
-                {option.icon && <span aria-hidden="true">{option.icon}</span>}
                 <span className="flex-1">{option.label}</span>
                 {selected && (
                   <svg

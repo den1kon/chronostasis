@@ -23,9 +23,9 @@ const sources: InventorySource[] = [
 const capitalize = (text: string) =>
   `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 const sortOptions = [
-  {value: 'newest', label: 'Newest', icon: '🕒'},
-  {value: 'rarity', label: 'Rarity', icon: '💎'},
-  {value: 'name', label: 'Name', icon: '🔤'},
+  {value: 'newest', label: 'Newest'},
+  {value: 'rarity', label: 'Rarity'},
+  {value: 'name', label: 'Name'},
 ] as const;
 
 const chipStyle =

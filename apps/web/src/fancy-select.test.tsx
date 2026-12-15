@@ -7,9 +7,9 @@ import {FancySelect} from './fancy-select';
 afterEach(cleanup);
 
 const options = [
-  {value: 'newest', label: 'Newest', icon: '🕒'},
-  {value: 'rarity', label: 'Rarity', icon: '💎'},
-  {value: 'name', label: 'Name', icon: '🔤'},
+  {value: 'newest', label: 'Newest'},
+  {value: 'rarity', label: 'Rarity'},
+  {value: 'name', label: 'Name'},
 ] as const;
 type Sort = (typeof options)[number]['value'];
 
