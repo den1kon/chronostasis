@@ -36,6 +36,13 @@ async function openFocus(page: Page): Promise<UserSnapshot> {
   if (body.unchanged) throw new Error('Expected a full account snapshot.');
   return body.snapshot;
 }
+// Reads one value from the Inventory summary strip.
+function inventorySummary(page: Page, label: string) {
+  return page
+    .getByLabel('Inventory summary')
+    .getByText(label, {exact: true})
+    .locator('xpath=following-sibling::dd');
+}
 async function assertMobileWidth(page: Page) {
   const dimensions = await page.evaluate(() => ({
     viewportWidth: window.innerWidth,
@@ -90,6 +97,20 @@ test('reuses the authenticated snapshot on reload and shows the creation item on
   await expect(creationItem).toHaveCount(1);
   await expect(creationItem.getByText('Verified', {exact: true})).toBeVisible();
   await assertMobileWidth(page);
+
+  await page.getByRole('searchbox', {name: 'Search items'}).fill('token');
+  await expect(
+    page.getByRole('list', {name: 'Items'}).getByRole('listitem'),
+  ).toHaveCount(1);
+  const slot = page.getByRole('button', {name: /^Token of Creation,/});
+  await slot.click();
+  const details = page.getByRole('dialog', {name: 'Token of Creation'});
+  await expect(
+    details.getByRole('list', {name: 'Copies'}).getByText('Account creation'),
+  ).toBeVisible();
+  await page.mouse.click(4, 4);
+  await expect(details).toBeHidden();
+  await expect(slot).toBeFocused();
 });
 
 test('unlocks the free chest offline, syncs an unverified reward, then starts and cancels online', async ({
@@ -232,7 +253,9 @@ test('queues an online session claim offline and receives one verified server re
   await claim.click();
   await expect(page.getByText('Reward pending', {exact: true})).toBeVisible();
   await page.getByRole('link', {name: 'Inventory'}).click();
-  await expect(page.getByRole('listitem')).toHaveCount(initial.items.length);
+  await expect(inventorySummary(page, 'Total copies')).toHaveText(
+    String(initial.items.length),
+  );
 
   const response = syncResponse(page, 'POST');
   await context.setOffline(false);
@@ -242,11 +265,11 @@ test('queues an online session claim offline and receives one verified server re
   expect(
     claimed.snapshot.items.filter(item => item.sessionId === sessionId),
   ).toMatchObject([{acquisitionSource: 'session_reward', isVerified: true}]);
-  await expect(page.getByRole('listitem')).toHaveCount(
-    initial.items.length + 1,
+  await expect(inventorySummary(page, 'Total copies')).toHaveText(
+    String(initial.items.length + 1),
   );
-  await expect(page.getByText('Verified', {exact: true})).toHaveCount(
-    initial.items.filter(item => item.isVerified).length + 1,
+  await expect(inventorySummary(page, 'Verified copies')).toHaveText(
+    String(initial.items.filter(item => item.isVerified).length + 1),
   );
   await assertMobileWidth(page);
 });

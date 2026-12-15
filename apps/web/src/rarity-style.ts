@@ -9,3 +9,12 @@ export const rarityFrame: Record<ItemRarity, string> = {
   legendary: 'border-amber-400',
   mythic: 'border-rose-400',
 };
+
+// Soft glow behind rarer items in inventory slots; common and rare stay flat.
+export const rarityGlow: Record<ItemRarity, string> = {
+  common: '',
+  rare: '',
+  epic: 'shadow-[0_0_18px_-4px] shadow-purple-400/70',
+  legendary: 'shadow-[0_0_20px_-3px] shadow-amber-400/80',
+  mythic: 'shadow-[0_0_24px_-2px] shadow-rose-400/90',
+};
