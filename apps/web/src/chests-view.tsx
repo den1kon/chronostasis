@@ -3,6 +3,7 @@ import {
   ChestDetailsDialog,
   type StoreChestStatus,
 } from './chest-details-dialog';
+import {returnFocus} from './focus-return';
 import {panelStyle} from './gameplay-styles';
 import {Sprite} from './sprite';
 import {useAccountSync} from './sync-context';
@@ -133,7 +134,7 @@ export function ChestsView() {
         onClose={() => {
           const id = openId;
           setOpenId(null);
-          if (id) document.getElementById(`chest-card-${id}`)?.focus();
+          if (id) returnFocus(document.getElementById(`chest-card-${id}`));
         }}
       />
     </section>

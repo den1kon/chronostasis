@@ -4,6 +4,7 @@ import {rarityFrame} from './rarity-style';
 import {Sprite} from './sprite';
 import {chestDropTable, descriptionText, rarityOdds} from './ui-model';
 import {useModalDialog} from './use-modal-dialog';
+import {CloseButton} from './close-button';
 
 type Catalogue = UserSnapshot['catalogue'];
 export type StoreChestStatus = 'unlocked' | 'pending' | 'locked';
@@ -49,18 +50,11 @@ export function ChestDetailsDialog({
       aria-labelledby="chest-details-heading"
       className="m-auto max-h-[calc(100%-2rem)] w-[min(34rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-outline bg-forest p-6 text-parchment backdrop:bg-black/60"
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <h2 id="chest-details-heading" className="text-xl font-semibold">
           {chest.name}
         </h2>
-        <button
-          type="button"
-          aria-label="Close"
-          className="rounded-lg px-2 text-2xl leading-none text-parchment/70 hover:text-parchment focus-visible:outline-2 focus-visible:outline-leaf"
-          onClick={close}
-        >
-          ×
-        </button>
+        <CloseButton onClick={close} />
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-5">

@@ -15,3 +15,9 @@
     text-rendering: optimizeLegibility;
   }
 }
+
+/* Focus returned to a control after a mouse or touch close stays quiet until
+   focus moves on (see focus-return.ts); keyboard focus keeps its ring. */
+[data-quiet-focus]:focus-visible {
+  outline: none;
+}

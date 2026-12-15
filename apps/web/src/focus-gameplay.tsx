@@ -4,6 +4,7 @@ import {
 } from '@chronostasis/contracts';
 import {useState} from 'react';
 import {DurationDial} from './duration-dial';
+import {returnFocus} from './focus-return';
 import {FocusTimer} from './focus-timer';
 import {ChestPicker, type ChestStatus} from './chest-picker';
 import {buttonStyle, panelStyle, secondaryButtonStyle} from './gameplay-styles';
@@ -333,7 +334,7 @@ export function FocusGameplay() {
                     onSelect={setSelectedChestId}
                     onClose={() => {
                       setPickerOpen(false);
-                      document.getElementById('change-chest')?.focus();
+                      returnFocus(document.getElementById('change-chest'));
                     }}
                   />
                   {!hasEligibleRewards && (
@@ -379,7 +380,7 @@ export function FocusGameplay() {
         )}
         onClose={() => {
           dismissReward();
-          document.getElementById('focus-heading')?.focus();
+          returnFocus(document.getElementById('focus-heading'));
         }}
       />
     </>
