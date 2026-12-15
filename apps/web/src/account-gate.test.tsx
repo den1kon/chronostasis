@@ -687,7 +687,7 @@ describe('gameplay', () => {
     await screen.findByText('Account ready');
     for (const [link, heading] of [
       ['Chests', 'Chests'],
-      ['History', 'Session history'],
+      ['Timeline', 'Your timeline'],
       ['Sync', 'Sync'],
       ['Inventory', 'Your inventory'],
       ['Focus', 'Make room for focus.'],

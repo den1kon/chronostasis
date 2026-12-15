@@ -5,7 +5,6 @@ import type {
   UserSnapshot,
 } from '@chronostasis/contracts';
 import type {ProjectedItem} from './sync-model';
-import type {OfflineSession} from './sync-store';
 
 // Pure display helpers. Components read these rows and stay presentational,
 // so the logic is unit-testable without React or the DOM.
@@ -117,87 +116,6 @@ export function chestDropTable(catalogue: Catalogue, chestId: string) {
         b.sharePercent - a.sharePercent ||
         a.name.localeCompare(b.name),
     );
-}
-
-export type SessionRow = {
-  key: string;
-  chestName: string;
-  origin: 'Online' | 'Offline';
-  status: 'Running' | 'Completed' | 'Cancelled' | 'Pending sync';
-  durationLabel: string;
-  // Null for an online start still queued: the server records the start time.
-  startedAt: string | null;
-  endedAt: string | null;
-};
-
-const sessionStatusLabels = {
-  running: 'Running',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-} as const;
-
-// Combines canonical sessions, the active local timer, and work still queued for
-// upload (offline claims and online starts). Queued rows disappear once their
-// session is canonical.
-export function sessionRows({
-  catalogue,
-  sessions,
-  pending,
-  localSession,
-}: {
-  catalogue: Catalogue;
-  sessions: readonly UserSnapshot['sessions'][number][];
-  pending: readonly SyncOperation[];
-  localSession: OfflineSession | null;
-}): SessionRow[] {
-  const chestName = (chestId: string) =>
-    catalogue.chests.find(chest => chest.id === chestId)?.name ?? chestId;
-  const rows: SessionRow[] = sessions.map(session => ({
-    key: session.id,
-    chestName: chestName(session.chestId),
-    origin: session.origin === 'online' ? 'Online' : 'Offline',
-    status: sessionStatusLabels[session.status],
-    durationLabel: formatDuration(session.plannedDurationSeconds),
-    startedAt: session.startedAt,
-    endedAt: session.endedAt,
-  }));
-  const known = new Set(sessions.map(session => session.id));
-  if (localSession)
-    rows.push({
-      key: localSession.sessionId,
-      chestName: chestName(localSession.chestId),
-      origin: 'Offline',
-      status: 'Running',
-      durationLabel: formatDuration(localSession.plannedDurationSeconds),
-      startedAt: localSession.startedAt,
-      endedAt: null,
-    });
-  for (const op of pending) {
-    if (op.type === 'start_session' && !known.has(op.sessionId))
-      rows.push({
-        key: op.sessionId,
-        chestName: chestName(op.chestId),
-        origin: 'Online',
-        status: 'Pending sync',
-        durationLabel: formatDuration(op.plannedDurationSeconds),
-        startedAt: null,
-        endedAt: null,
-      });
-    if (op.type === 'offline_session_claim' && !known.has(op.sessionId))
-      rows.push({
-        key: op.sessionId,
-        chestName: chestName(op.chestId),
-        origin: 'Offline',
-        status: 'Pending sync',
-        durationLabel: formatDuration(op.plannedDurationSeconds),
-        startedAt: op.startedAt,
-        endedAt: op.endedAt,
-      });
-  }
-  // Rows without a start time are the newest work, so they sort first.
-  const time = (row: SessionRow) =>
-    row.startedAt === null ? Infinity : Date.parse(row.startedAt);
-  return rows.sort((a, b) => time(b) - time(a));
 }
 
 export type QueueRow = {

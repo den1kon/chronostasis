@@ -18,3 +18,12 @@ export const rarityGlow: Record<ItemRarity, string> = {
   legendary: 'shadow-[0_0_20px_-3px] shadow-amber-400/80',
   mythic: 'shadow-[0_0_24px_-2px] shadow-rose-400/90',
 };
+
+// Solid fill for a timeline node, so a finished session shows what it dropped.
+export const rarityNode: Record<ItemRarity, string> = {
+  common: 'bg-leaf',
+  rare: 'bg-sky-400',
+  epic: 'bg-purple-400',
+  legendary: 'bg-amber-400',
+  mythic: 'bg-rose-400',
+};
