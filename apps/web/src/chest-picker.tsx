@@ -2,6 +2,7 @@ import type {UserSnapshot} from '@chronostasis/contracts';
 import {rarityFrame} from './rarity-style';
 import {Sprite} from './sprite';
 import {useModalDialog} from './use-modal-dialog';
+import {CloseButton} from './close-button';
 
 type Catalogue = UserSnapshot['catalogue'];
 
@@ -51,14 +52,7 @@ export function ChestPicker({
         <h2 id="chest-picker-heading" className="text-xl font-semibold">
           Choose a chest
         </h2>
-        <button
-          type="button"
-          aria-label="Close"
-          className="rounded-lg px-2 text-2xl leading-none text-parchment/70 hover:text-parchment focus-visible:outline-2 focus-visible:outline-leaf"
-          onClick={close}
-        >
-          ×
-        </button>
+        <CloseButton onClick={close} />
       </div>
       <ul className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {chests.map(chest => {

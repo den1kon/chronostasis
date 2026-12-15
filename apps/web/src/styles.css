@@ -15,3 +15,15 @@
     text-rendering: optimizeLegibility;
   }
 }
+
+/* Focus returned to a control after a mouse or touch close stays quiet until
+   focus moves on (see focus-return.ts); keyboard focus keeps its ring. */
+[data-quiet-focus]:focus-visible {
+  outline: none;
+}
+
+/* Popups take focus themselves when they open (use-modal-dialog.ts); the
+   dialog box needs no focus outline of its own. */
+dialog:focus {
+  outline: none;
+}

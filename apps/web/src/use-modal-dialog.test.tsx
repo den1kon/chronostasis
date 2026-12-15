@@ -29,9 +29,11 @@ const outside = {clientX: 20, clientY: 20};
 const inside = {clientX: 150, clientY: 150};
 
 describe('useModalDialog', () => {
-  it('opens as a modal', () => {
+  it('opens as a modal with focus on the dialog, not its first button', () => {
     render(<Modal onClose={() => {}} />);
-    expect(placeDialog().hasAttribute('open')).toBe(true);
+    const dialog = placeDialog();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(document.activeElement).toBe(dialog);
   });
 
   it('closes on a press that starts and ends outside the dialog box', () => {
