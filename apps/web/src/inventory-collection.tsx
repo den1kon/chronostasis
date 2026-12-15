@@ -2,7 +2,7 @@ import {ItemRaritySchema} from '@chronostasis/contracts';
 import {useState} from 'react';
 import {panelStyle, secondaryButtonStyle} from './gameplay-styles';
 import {InventoryItemDialog} from './inventory-item-dialog';
-import {FancySelect} from './fancy-select';
+import {SelectMenu} from './select-menu';
 import {returnFocus} from './focus-return';
 import {
   defaultInventoryFilter,
@@ -137,7 +137,7 @@ export function InventoryCollection() {
                 }}
                 className="min-w-0 flex-1 rounded-lg border border-outline bg-forest px-3 py-2 text-parchment placeholder:text-parchment/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
               />
-              <FancySelect<InventoryFilter['sort']>
+              <SelectMenu<InventoryFilter['sort']>
                 label="Sort"
                 value={filter.sort}
                 options={sortOptions}

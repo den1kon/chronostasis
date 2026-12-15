@@ -42,6 +42,6 @@ The Inventory page should look like a game inventory: item pictures in slots, wi
 The user asked for these changes after seeing the first version:
 
 - **Separate slots:** every copy is its own slot; duplicates are no longer stacked with a `×N` count. The copy's popup says how many copies the user owns ("You own 2 copies") and shows that copy's source, time and status. `inventory-model.ts` now returns one entry per copy (`inventoryEntries`); filtering and sorting are unchanged and still run entirely in the browser on the synced snapshot.
-- **Sort:** the native `<select>` became `fancy-select.tsx`, a styled WAI-ARIA select-only combobox (text labels, no icons) with a check mark on the current choice, keyboard support, and closing on an outside press.
+- **Sort:** the native `<select>` became `select-menu.tsx`, a styled WAI-ARIA select-only combobox (text labels, no icons) with a check mark on the current choice, keyboard support, and closing on an outside press.
 - **Close button:** all popups use `close-button.tsx`, a round button with a centred SVG cross. Its keyboard focus is a soft fill with a thin ring hugging the circle. Popups focus the dialog itself when they open, so no ring appears on × until the user tabs to it.
 - **Focus after closing a popup:** `focus-return.ts` returns focus to the control that opened the popup. After a mouse or touch close the ring is hidden (`data-quiet-focus`) until focus moves on; after a keyboard close it stays visible.

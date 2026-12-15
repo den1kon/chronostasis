@@ -1,6 +1,6 @@
 import {useEffect, useId, useRef, useState, type KeyboardEvent} from 'react';
 
-export type FancyOption<T extends string> = {
+export type SelectMenuOption<T extends string> = {
   value: T;
   label: string;
 };
@@ -9,7 +9,7 @@ export type FancyOption<T extends string> = {
 // pattern: the trigger keeps focus and points at the active option through
 // aria-activedescendant. Click, arrows, Home/End, Enter/Space and Escape work,
 // and a press outside closes the list without changing the value.
-export function FancySelect<T extends string>({
+export function SelectMenu<T extends string>({
   label,
   value,
   options,
@@ -17,7 +17,7 @@ export function FancySelect<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly FancyOption<T>[];
+  options: readonly SelectMenuOption<T>[];
   onChange: (value: T) => void;
 }) {
   const id = useId();

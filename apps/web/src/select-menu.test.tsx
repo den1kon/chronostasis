@@ -2,7 +2,7 @@
 import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {useState} from 'react';
 import {afterEach, describe, expect, it} from 'vitest';
-import {FancySelect} from './fancy-select';
+import {SelectMenu} from './select-menu';
 
 afterEach(cleanup);
 
@@ -17,7 +17,7 @@ function Harness() {
   const [value, setValue] = useState<Sort>('newest');
   return (
     <>
-      <FancySelect<Sort>
+      <SelectMenu<Sort>
         label="Sort"
         value={value}
         options={options}
@@ -32,7 +32,7 @@ function Harness() {
 const combobox = () => screen.getByRole('combobox', {name: 'Sort'});
 const value = () => screen.getByTestId('value').textContent;
 
-describe('FancySelect', () => {
+describe('SelectMenu', () => {
   it('shows the current option and opens a listbox on click', () => {
     render(<Harness />);
     expect(combobox().textContent).toContain('Newest');
