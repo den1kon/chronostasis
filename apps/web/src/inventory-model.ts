@@ -22,73 +22,63 @@ export const defaultInventoryFilter: InventoryFilter = {
   sort: 'newest',
 };
 
-export type InventoryStack = {
-  itemId: string;
+export type InventoryEntry = {
+  copy: ProjectedItem;
   name: string;
   // Null when the copy's item is missing from the cached catalogue.
   rarity: ItemRarity | null;
   catalogueItem: CatalogueItem | undefined;
-  // Newest first.
-  copies: ProjectedItem[];
-  latestReceivedAt: string;
-  verified: number;
-  unverified: number;
-  pending: number;
+  // How many copies of this item the user owns, regardless of the filters.
+  ownedCopies: number;
 };
 
 const rarityRank = (rarity: ItemRarity | null) =>
   rarity === null ? -1 : ItemRaritySchema.options.indexOf(rarity);
 
-// Filters copies (search, rarity, source), then groups the survivors into one
-// stack per item and sorts the stacks. Filtering before grouping makes a
-// source filter count only the copies from that source.
-export function inventoryStacks(
+// Applies the search, rarity and source filters and the sort. Every copy
+// stays its own entry: duplicates are shown as separate inventory slots.
+export function inventoryEntries(
   items: readonly ProjectedItem[],
   catalogueItems: readonly CatalogueItem[],
   filter: InventoryFilter,
-): InventoryStack[] {
+): InventoryEntry[] {
   const catalogue = new Map(catalogueItems.map(item => [item.id, item]));
+  const owned = new Map<string, number>();
+  for (const copy of items)
+    owned.set(copy.itemId, (owned.get(copy.itemId) ?? 0) + 1);
   const query = filter.query.trim().toLowerCase();
-  const stacks = new Map<string, InventoryStack>();
 
-  for (const copy of items) {
+  const entries = items.flatMap(copy => {
     const catalogueItem = catalogue.get(copy.itemId);
     const name = catalogueItem?.name ?? 'Unknown item';
     const rarity = catalogueItem?.rarity ?? null;
-    if (query && !name.toLowerCase().includes(query)) continue;
-    if (filter.rarity !== 'all' && rarity !== filter.rarity) continue;
+    if (query && !name.toLowerCase().includes(query)) return [];
+    if (filter.rarity !== 'all' && rarity !== filter.rarity) return [];
     if (filter.source !== 'all' && copy.acquisitionSource !== filter.source)
-      continue;
+      return [];
+    return [
+      {
+        copy,
+        name,
+        rarity,
+        catalogueItem,
+        ownedCopies: owned.get(copy.itemId) ?? 1,
+      },
+    ];
+  });
 
-    const stack = stacks.get(copy.itemId) ?? {
-      itemId: copy.itemId,
-      name,
-      rarity,
-      catalogueItem,
-      copies: [],
-      latestReceivedAt: copy.receivedAt,
-      verified: 0,
-      unverified: 0,
-      pending: 0,
-    };
-    stack.copies.push(copy);
-    if (copy.receivedAt > stack.latestReceivedAt)
-      stack.latestReceivedAt = copy.receivedAt;
-    if (copy.isVerified) stack.verified += 1;
-    else stack.unverified += 1;
-    if (copy.pending) stack.pending += 1;
-    stacks.set(copy.itemId, stack);
-  }
-
-  const result = [...stacks.values()];
-  for (const stack of result)
-    stack.copies.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
-  const byName = (a: InventoryStack, b: InventoryStack) =>
+  const newest = (a: InventoryEntry, b: InventoryEntry) =>
+    b.copy.receivedAt.localeCompare(a.copy.receivedAt);
+  const byName = (a: InventoryEntry, b: InventoryEntry) =>
     a.name.localeCompare(b.name);
-  return result.sort((a, b) => {
-    if (filter.sort === 'name') return byName(a, b);
+  return entries.sort((a, b) => {
+    if (filter.sort === 'name') return byName(a, b) || newest(a, b);
     if (filter.sort === 'rarity')
-      return rarityRank(b.rarity) - rarityRank(a.rarity) || byName(a, b);
-    return b.latestReceivedAt.localeCompare(a.latestReceivedAt) || byName(a, b);
+      return (
+        rarityRank(b.rarity) - rarityRank(a.rarity) ||
+        byName(a, b) ||
+        newest(a, b)
+      );
+    return newest(a, b) || byName(a, b);
   });
 }

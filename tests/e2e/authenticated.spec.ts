@@ -105,12 +105,18 @@ test('reuses the authenticated snapshot on reload and shows the creation item on
   const slot = page.getByRole('button', {name: /^Token of Creation,/});
   await slot.click();
   const details = page.getByRole('dialog', {name: 'Token of Creation'});
-  await expect(
-    details.getByRole('list', {name: 'Copies'}).getByText('Account creation'),
-  ).toBeVisible();
+  await expect(details.getByText('Account creation')).toBeVisible();
+  await expect(details.getByText('You own 1 copy')).toBeVisible();
   await page.mouse.click(4, 4);
   await expect(details).toBeHidden();
   await expect(slot).toBeFocused();
+  await expect(slot).toHaveAttribute('data-quiet-focus', '');
+
+  const sort = page.getByRole('combobox', {name: 'Sort'});
+  await sort.click();
+  await page.getByRole('option', {name: 'Name'}).click();
+  await expect(sort).toContainText('Name');
+  await expect(page.getByRole('listbox')).toBeHidden();
 });
 
 test('unlocks the free chest offline, syncs an unverified reward, then starts and cancels online', async ({

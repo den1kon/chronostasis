@@ -62,6 +62,10 @@ function slotNames() {
     .map(slot => slot.getAttribute('aria-label'));
 }
 
+function slots(name: string) {
+  return screen.getAllByRole('button', {name: new RegExp(`^${name},`)});
+}
+
 describe('InventoryCollection', () => {
   it('summarizes copies', () => {
     renderInventory();
@@ -72,22 +76,23 @@ describe('InventoryCollection', () => {
     expect(summaryValue('Different items')).toBe('3');
   });
 
-  it('shows one slot per item, newest first, with picture, count and status', () => {
+  it('shows every copy as its own slot, newest first, with picture and status', () => {
     renderInventory();
     expect(slotNames()).toEqual([
-      'Rusty key, common, 2 copies',
-      'Red gem, rare, 1 copy',
-      'Token of Creation, common, 1 copy',
+      'Rusty key, common, Verified',
+      'Red gem, rare, Unverified, Pending sync',
+      'Rusty key, common, Verified',
+      'Token of Creation, common, Verified',
     ]);
-    const key = screen.getByRole('button', {name: /^Rusty key/});
+    const [key] = slots('Rusty key');
+    if (!key) throw new Error('missing slot');
     expect(within(key).getByRole('img', {name: 'Rusty key'})).toBeTruthy();
-    expect(within(key).getByText('×2')).toBeTruthy();
     expect(within(key).getByText('Verified', {exact: true})).toBeTruthy();
-    const gem = screen.getByRole('button', {name: /^Red gem/});
-    expect(within(gem).queryByText('×1')).toBeNull();
+    const [gem] = slots('Red gem');
+    if (!gem) throw new Error('missing slot');
     expect(within(gem).getByText('Unverified', {exact: true})).toBeTruthy();
     expect(within(gem).getByText('Pending sync', {exact: true})).toBeTruthy();
-    expect(screen.getByText('Showing 3 of 3 items · 4 copies')).toBeTruthy();
+    expect(screen.getByText('Showing 4 of 4 copies')).toBeTruthy();
   });
 
   it('searches by name', () => {
@@ -95,8 +100,8 @@ describe('InventoryCollection', () => {
     fireEvent.change(screen.getByRole('searchbox', {name: 'Search items'}), {
       target: {value: 'gem'},
     });
-    expect(slotNames()).toEqual(['Red gem, rare, 1 copy']);
-    expect(screen.getByText('Showing 1 of 3 items · 1 copy')).toBeTruthy();
+    expect(slotNames()).toEqual(['Red gem, rare, Unverified, Pending sync']);
+    expect(screen.getByText('Showing 1 of 4 copies')).toBeTruthy();
   });
 
   it('filters by rarity and by source with toggle chips', () => {
@@ -110,7 +115,7 @@ describe('InventoryCollection', () => {
         .getByRole('button', {name: 'All'})
         .getAttribute('aria-pressed'),
     ).toBe('false');
-    expect(slotNames()).toEqual(['Red gem, rare, 1 copy']);
+    expect(slotNames()).toEqual(['Red gem, rare, Unverified, Pending sync']);
 
     fireEvent.click(within(rarity).getByRole('button', {name: 'All'}));
     fireEvent.click(
@@ -118,19 +123,24 @@ describe('InventoryCollection', () => {
         name: 'Account creation',
       }),
     );
-    expect(slotNames()).toEqual(['Token of Creation, common, 1 copy']);
+    expect(slotNames()).toEqual(['Token of Creation, common, Verified']);
   });
 
-  it('sorts by rarity and by name', () => {
+  it('sorts by rarity and by name with the sort dropdown', () => {
     renderInventory();
     const sort = screen.getByRole('combobox', {name: 'Sort'});
-    fireEvent.change(sort, {target: {value: 'rarity'}});
-    expect(slotNames()[0]).toBe('Red gem, rare, 1 copy');
-    fireEvent.change(sort, {target: {value: 'name'}});
+    expect(sort.textContent).toContain('Newest');
+    fireEvent.click(sort);
+    fireEvent.click(screen.getByRole('option', {name: 'Rarity'}));
+    expect(sort.textContent).toContain('Rarity');
+    expect(slotNames()[0]).toBe('Red gem, rare, Unverified, Pending sync');
+    fireEvent.click(sort);
+    fireEvent.click(screen.getByRole('option', {name: 'Name'}));
     expect(slotNames()).toEqual([
-      'Red gem, rare, 1 copy',
-      'Rusty key, common, 2 copies',
-      'Token of Creation, common, 1 copy',
+      'Red gem, rare, Unverified, Pending sync',
+      'Rusty key, common, Verified',
+      'Rusty key, common, Verified',
+      'Token of Creation, common, Verified',
     ]);
   });
 
@@ -147,51 +157,51 @@ describe('InventoryCollection', () => {
     expect(screen.getByText('No items match these filters.')).toBeTruthy();
     expect(screen.queryByRole('list', {name: 'Items'})).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: 'Clear filters'}));
-    expect(slotNames()).toHaveLength(3);
+    expect(slotNames()).toHaveLength(4);
     expect(
       screen.getByRole<HTMLInputElement>('searchbox', {name: 'Search items'})
         .value,
     ).toBe('');
   });
 
-  it('opens an item to list every copy with source, time and status', () => {
+  it('opens a copy with its source, time, status and owned count', () => {
     renderInventory();
-    fireEvent.click(screen.getByRole('button', {name: /^Rusty key/}));
+    const [newest] = slots('Rusty key');
+    if (!newest) throw new Error('missing slot');
+    fireEvent.click(newest);
     const dialog = screen.getByRole('dialog', {name: 'Rusty key'});
-    const copies = within(
-      within(dialog).getByRole('list', {name: 'Copies'}),
-    ).getAllByRole('listitem');
-    expect(copies).toHaveLength(2);
-    const [newest, older] = copies as [HTMLElement, HTMLElement];
-    expect(newest.querySelector('time')?.getAttribute('datetime')).toBe(
+    expect(within(dialog).getByText('Focus reward')).toBeTruthy();
+    expect(within(dialog).getByText('Verified', {exact: true})).toBeTruthy();
+    expect(dialog.querySelector('time')?.getAttribute('datetime')).toBe(
       '2026-01-04T00:00:00.000Z',
     );
-    expect(within(older).getByText('Focus reward')).toBeTruthy();
-    expect(within(older).getByText('Verified', {exact: true})).toBeTruthy();
-    expect(older.querySelector('time')?.getAttribute('datetime')).toBe(
-      '2026-01-02T00:00:00.000Z',
-    );
+    expect(within(dialog).getByText('You own 2 copies')).toBeTruthy();
   });
 
-  it('shows the description, source and sync state in the popup', () => {
+  it('shows the description and sync state, and returns focus on close', () => {
     renderInventory();
-    fireEvent.click(screen.getByRole('button', {name: /^Token of Creation/}));
+    const [tokenSlot] = slots('Token of Creation');
+    if (!tokenSlot) throw new Error('missing slot');
+    fireEvent.click(tokenSlot);
     const token = screen.getByRole('dialog', {name: 'Token of Creation'});
     expect(
       within(token).getByText('Granted when the account was created.'),
     ).toBeTruthy();
     expect(within(token).getByText('Account creation')).toBeTruthy();
-    fireEvent(token, new Event('cancel', {cancelable: true}));
+    expect(within(token).getByText('You own 1 copy')).toBeTruthy();
+    fireEvent.click(within(token).getByRole('button', {name: 'Close'}));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', {name: /^Token of Creation/}),
-    );
+    expect(document.activeElement).toBe(tokenSlot);
 
-    fireEvent.click(screen.getByRole('button', {name: /^Red gem/}));
-    const gem = screen.getByRole('dialog', {name: 'Red gem'});
-    expect(within(gem).getByText('Offline claim')).toBeTruthy();
-    expect(within(gem).getByText('Unverified', {exact: true})).toBeTruthy();
-    expect(within(gem).getByText('Pending sync', {exact: true})).toBeTruthy();
+    const [gem] = slots('Red gem');
+    if (!gem) throw new Error('missing slot');
+    fireEvent.click(gem);
+    const dialog = screen.getByRole('dialog', {name: 'Red gem'});
+    expect(within(dialog).getByText('Offline claim')).toBeTruthy();
+    expect(within(dialog).getByText('Unverified', {exact: true})).toBeTruthy();
+    expect(
+      within(dialog).getByText('Pending sync', {exact: true}),
+    ).toBeTruthy();
   });
 
   it('shows an empty state', () => {

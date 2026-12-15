@@ -2,9 +2,11 @@ import {ItemRaritySchema} from '@chronostasis/contracts';
 import {useState} from 'react';
 import {panelStyle, secondaryButtonStyle} from './gameplay-styles';
 import {InventoryItemDialog} from './inventory-item-dialog';
+import {FancySelect} from './fancy-select';
+import {returnFocus} from './focus-return';
 import {
   defaultInventoryFilter,
-  inventoryStacks,
+  inventoryEntries,
   type InventoryFilter,
   type InventorySource,
 } from './inventory-model';
@@ -20,8 +22,11 @@ const sources: InventorySource[] = [
 ];
 const capitalize = (text: string) =>
   `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-const copies = (count: number) =>
-  count === 1 ? '1 copy' : `${String(count)} copies`;
+const sortOptions = [
+  {value: 'newest', label: 'Newest', icon: '🕒'},
+  {value: 'rarity', label: 'Rarity', icon: '💎'},
+  {value: 'name', label: 'Name', icon: '🔤'},
+] as const;
 
 const chipStyle =
   'rounded-full border px-3 py-1 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf';
@@ -66,14 +71,14 @@ function ChipGroup<T extends string>({
 }
 
 // Game-style inventory: a summary strip, filters (search, rarity, source,
-// sort) and one slot per item with its copy count and status. A slot opens a
-// popup listing every copy. Badge texts "Verified", "Unverified" and
+// sort) and one slot per copy, so duplicates appear side by side. A slot opens
+// a popup with that copy's details. Badge texts "Verified", "Unverified" and
 // "Pending sync" are kept exact because browser tests look for them.
 export function InventoryCollection() {
   const {state} = useAccountSync();
   const {snapshot, view} = state;
   const [filter, setFilter] = useState<InventoryFilter>(defaultInventoryFilter);
-  const [openItemId, setOpenItemId] = useState<string | null>(null);
+  const [openCopyId, setOpenCopyId] = useState<string | null>(null);
   const update = (patch: Partial<InventoryFilter>) => {
     setFilter(current => ({...current, ...patch}));
   };
@@ -86,18 +91,18 @@ export function InventoryCollection() {
     ['Waiting to sync', summary.pending],
     ['Different items', summary.distinct],
   ];
-  const stacks = inventoryStacks(view.items, snapshot.catalogue.items, filter);
-  const shownCopies = stacks.reduce(
-    (sum, stack) => sum + stack.copies.length,
-    0,
+  const entries = inventoryEntries(
+    view.items,
+    snapshot.catalogue.items,
+    filter,
   );
-  // The popup always lists every copy of the item, whatever the filters.
-  const openStack =
-    inventoryStacks(
+  // Looked up without filters so an open popup survives a filter change.
+  const openEntry =
+    inventoryEntries(
       view.items,
       snapshot.catalogue.items,
       defaultInventoryFilter,
-    ).find(stack => stack.itemId === openItemId) ?? null;
+    ).find(entry => entry.copy.id === openCopyId) ?? null;
 
   return (
     <section aria-labelledby="collection-heading" className={panelStyle}>
@@ -132,23 +137,14 @@ export function InventoryCollection() {
                 }}
                 className="min-w-0 flex-1 rounded-lg border border-outline bg-forest px-3 py-2 text-parchment placeholder:text-parchment/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
               />
-              <label className="flex items-center gap-2 text-sm">
-                <span className="text-parchment/70">Sort</span>
-                <select
-                  aria-label="Sort"
-                  value={filter.sort}
-                  onChange={event => {
-                    update({
-                      sort: event.target.value as InventoryFilter['sort'],
-                    });
-                  }}
-                  className="rounded-lg border border-outline bg-forest px-2 py-2 text-parchment focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
-                >
-                  <option value="newest">Newest</option>
-                  <option value="rarity">Rarity</option>
-                  <option value="name">Name</option>
-                </select>
-              </label>
+              <FancySelect<InventoryFilter['sort']>
+                label="Sort"
+                value={filter.sort}
+                options={sortOptions}
+                onChange={sort => {
+                  update({sort});
+                }}
+              />
             </div>
             <ChipGroup<InventoryFilter['rarity']>
               label="Rarity"
@@ -181,11 +177,11 @@ export function InventoryCollection() {
           </div>
 
           <p role="status" className="mt-4 text-sm text-parchment/70">
-            Showing {stacks.length} of {summary.distinct} items ·{' '}
-            {copies(shownCopies)}
+            Showing {entries.length} of {summary.total}{' '}
+            {summary.total === 1 ? 'copy' : 'copies'}
           </p>
 
-          {stacks.length === 0 ? (
+          {entries.length === 0 ? (
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <p>No items match these filters.</p>
               <button
@@ -203,54 +199,55 @@ export function InventoryCollection() {
               aria-label="Items"
               className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5"
             >
-              {stacks.map(stack => {
-                const count = stack.copies.length;
+              {entries.map(entry => {
+                const {copy, rarity} = entry;
+                const status = [
+                  copy.isVerified ? 'Verified' : 'Unverified',
+                  ...(copy.pending ? ['Pending sync'] : []),
+                ];
                 return (
-                  <li key={stack.itemId}>
+                  <li key={copy.id}>
                     <button
                       type="button"
-                      id={`inventory-slot-${stack.itemId}`}
+                      id={`inventory-slot-${copy.id}`}
                       aria-haspopup="dialog"
-                      aria-label={`${stack.name}, ${stack.rarity ?? 'unknown rarity'}, ${copies(count)}`}
+                      aria-label={[
+                        entry.name,
+                        rarity ?? 'unknown rarity',
+                        ...status,
+                      ].join(', ')}
                       onClick={() => {
-                        setOpenItemId(stack.itemId);
+                        setOpenCopyId(copy.id);
                       }}
-                      className={`group relative flex h-full w-full flex-col items-center gap-2 rounded-2xl border-2 bg-black/15 p-3 text-center transition hover:-translate-y-1 hover:bg-parchment/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf ${
-                        stack.rarity
-                          ? rarityFrame[stack.rarity]
-                          : 'border-outline'
-                      } ${stack.rarity ? rarityGlow[stack.rarity] : ''} ${
-                        stack.unverified > 0 ? 'border-dashed' : ''
+                      className={`group flex h-full w-full flex-col items-center gap-2 rounded-2xl border-2 bg-black/15 p-3 text-center transition hover:-translate-y-1 hover:bg-parchment/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf ${
+                        rarity ? rarityFrame[rarity] : 'border-outline'
+                      } ${rarity ? rarityGlow[rarity] : ''} ${
+                        copy.isVerified ? '' : 'border-dashed'
                       }`}
                     >
-                      {count > 1 && (
-                        <span className="absolute top-1.5 right-2 rounded-full bg-parchment px-1.5 text-xs font-bold text-forest">
-                          ×{count}
-                        </span>
-                      )}
                       <span className="mt-1 transition group-hover:scale-110">
                         <Sprite
                           sheet="items"
-                          x={stack.catalogueItem?.spriteX ?? -1}
-                          y={stack.catalogueItem?.spriteY ?? -1}
-                          label={stack.name}
+                          x={entry.catalogueItem?.spriteX ?? -1}
+                          y={entry.catalogueItem?.spriteY ?? -1}
+                          label={entry.name}
                           scale={4}
                         />
                       </span>
                       <span className="text-sm leading-tight font-semibold">
-                        {stack.name}
+                        {entry.name}
                       </span>
                       <span className="flex flex-wrap justify-center gap-1">
                         <span
                           className={`${badge} ${
-                            stack.unverified > 0
-                              ? 'border-outline text-parchment'
-                              : 'border-leaf/60 text-leaf'
+                            copy.isVerified
+                              ? 'border-leaf/60 text-leaf'
+                              : 'border-outline text-parchment'
                           }`}
                         >
-                          {stack.unverified > 0 ? 'Unverified' : 'Verified'}
+                          {status[0]}
                         </span>
-                        {stack.pending > 0 && (
+                        {copy.pending && (
                           <span className={`${badge} border-outline`}>
                             Pending sync
                           </span>
@@ -265,11 +262,11 @@ export function InventoryCollection() {
         </>
       )}
       <InventoryItemDialog
-        stack={openStack}
+        entry={openEntry}
         onClose={() => {
-          const id = openItemId;
-          setOpenItemId(null);
-          if (id) document.getElementById(`inventory-slot-${id}`)?.focus();
+          const id = openCopyId;
+          setOpenCopyId(null);
+          if (id) returnFocus(document.getElementById(`inventory-slot-${id}`));
         }}
       />
     </section>

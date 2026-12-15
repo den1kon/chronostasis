@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {
   defaultInventoryFilter,
-  inventoryStacks,
+  inventoryEntries,
   type InventoryFilter,
 } from './inventory-model';
 import type {ProjectedItem} from './sync-model';
@@ -51,89 +51,87 @@ const gem = copy('blue-gem', '2026-01-04T00:00:00.000Z');
 const orb = copy('sun-orb', '2026-01-03T00:00:00.000Z');
 const all = [token, keyOld, keyOffline, gem, orb];
 
-const stacks = (filter: Partial<InventoryFilter> = {}) =>
-  inventoryStacks(all, catalogueItems, {...defaultInventoryFilter, ...filter});
+const ids = (filter: Partial<InventoryFilter> = {}) =>
+  inventoryEntries(all, catalogueItems, {
+    ...defaultInventoryFilter,
+    ...filter,
+  }).map(entry => entry.copy.id);
 
-describe('inventoryStacks', () => {
-  it('groups copies per item, newest copy first, with status counts', () => {
-    const key = stacks().find(stack => stack.itemId === 'rusty-key');
-    expect(key).toMatchObject({
+describe('inventoryEntries', () => {
+  it('keeps every copy as its own entry with its catalogue details', () => {
+    const entries = inventoryEntries(
+      all,
+      catalogueItems,
+      defaultInventoryFilter,
+    );
+    expect(entries).toHaveLength(5);
+    expect(entries[0]).toMatchObject({
+      copy: keyOffline,
       name: 'Rusty key',
       rarity: 'common',
-      verified: 1,
-      unverified: 1,
-      pending: 1,
-      latestReceivedAt: '2026-01-05T00:00:00.000Z',
+      ownedCopies: 2,
     });
-    expect(key?.copies.map(entry => entry.id)).toEqual([
-      keyOffline.id,
-      keyOld.id,
-    ]);
+    expect(entries.find(entry => entry.copy === gem)?.ownedCopies).toBe(1);
   });
 
   it('sorts newest first by default', () => {
-    expect(stacks().map(stack => stack.itemId)).toEqual([
-      'rusty-key',
-      'blue-gem',
-      'sun-orb',
-      'creation-token',
+    expect(ids()).toEqual([keyOffline.id, gem.id, orb.id, keyOld.id, token.id]);
+  });
+
+  it('sorts by rarity, rarest first, then name, then newest', () => {
+    expect(ids({sort: 'rarity'})).toEqual([
+      orb.id,
+      gem.id,
+      keyOffline.id,
+      keyOld.id,
+      token.id,
     ]);
   });
 
-  it('sorts by rarity, rarest first, then by name', () => {
-    expect(stacks({sort: 'rarity'}).map(stack => stack.name)).toEqual([
-      'Sun orb',
-      'Blue gem',
-      'Rusty key',
-      'Token of Creation',
-    ]);
-  });
-
-  it('sorts by name', () => {
-    expect(stacks({sort: 'name'}).map(stack => stack.name)).toEqual([
-      'Blue gem',
-      'Rusty key',
-      'Sun orb',
-      'Token of Creation',
+  it('sorts by name, then newest', () => {
+    expect(ids({sort: 'name'})).toEqual([
+      gem.id,
+      keyOffline.id,
+      keyOld.id,
+      orb.id,
+      token.id,
     ]);
   });
 
   it('searches names case-insensitively, ignoring surrounding spaces', () => {
-    expect(stacks({query: '  GEM '}).map(stack => stack.itemId)).toEqual([
-      'blue-gem',
-    ]);
-    expect(stacks({query: 'nothing'})).toEqual([]);
+    expect(ids({query: '  GEM '})).toEqual([gem.id]);
+    expect(ids({query: 'nothing'})).toEqual([]);
   });
 
-  it('filters by rarity', () => {
-    expect(stacks({rarity: 'common'}).map(stack => stack.itemId)).toEqual([
-      'rusty-key',
-      'creation-token',
+  it('filters by rarity and by source', () => {
+    expect(ids({rarity: 'common'})).toEqual([
+      keyOffline.id,
+      keyOld.id,
+      token.id,
     ]);
+    expect(ids({source: 'offline_claim'})).toEqual([keyOffline.id]);
   });
 
-  it('filters copies by source before stacking', () => {
-    const offline = stacks({source: 'offline_claim'});
-    expect(offline.map(stack => stack.itemId)).toEqual(['rusty-key']);
-    expect(offline[0]?.copies).toEqual([keyOffline]);
-    expect(offline[0]).toMatchObject({verified: 0, unverified: 1});
+  it('counts owned copies regardless of the filters', () => {
+    const [offline] = inventoryEntries(all, catalogueItems, {
+      ...defaultInventoryFilter,
+      source: 'offline_claim',
+    });
+    expect(offline?.ownedCopies).toBe(2);
   });
 
   it('combines filters', () => {
-    expect(stacks({rarity: 'common', query: 'token'})).toHaveLength(1);
-    expect(stacks({rarity: 'epic', source: 'account_creation'})).toEqual([]);
+    expect(ids({rarity: 'common', query: 'token'})).toEqual([token.id]);
+    expect(ids({rarity: 'epic', source: 'account_creation'})).toEqual([]);
   });
 
   it('keeps copies of items missing from the catalogue', () => {
     const lost = copy('lost-thing', '2026-02-01T00:00:00.000Z');
-    const result = inventoryStacks([lost], catalogueItems, {
-      ...defaultInventoryFilter,
-    });
-    expect(result).toMatchObject([
-      {itemId: 'lost-thing', name: 'Unknown item', rarity: null},
-    ]);
     expect(
-      inventoryStacks([lost], catalogueItems, {
+      inventoryEntries([lost], catalogueItems, defaultInventoryFilter),
+    ).toMatchObject([{name: 'Unknown item', rarity: null}]);
+    expect(
+      inventoryEntries([lost], catalogueItems, {
         ...defaultInventoryFilter,
         rarity: 'common',
       }),
