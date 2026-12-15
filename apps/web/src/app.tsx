@@ -19,16 +19,16 @@ import {
 import {AccountGate} from './account-gate';
 import {ChestsView} from './chests-view';
 import {FocusGameplay} from './focus-gameplay';
-import {HistoryView} from './history-view';
 import {InventoryCollection} from './inventory-collection';
 import {SyncView} from './sync-view';
+import {TimelineView} from './timeline-view';
 
 // Paths that sign-in may return to; anything else falls back to Focus.
 const returnPaths = new Set([
   '/',
   '/inventory',
   '/chests',
-  '/history',
+  '/timeline',
   '/sync',
 ]);
 const linkStyle =
@@ -81,8 +81,8 @@ function ProtectedShell() {
             <NavLink to="/inventory" className={linkStyle}>
               Inventory
             </NavLink>
-            <NavLink to="/history" className={linkStyle}>
-              History
+            <NavLink to="/timeline" className={linkStyle}>
+              Timeline
             </NavLink>
             <NavLink to="/sync" className={linkStyle}>
               Sync
@@ -149,16 +149,16 @@ function Chests() {
     </>
   );
 }
-function History() {
+function Timeline() {
   return (
     <>
       <p className="mt-7 text-sm font-semibold tracking-[0.12em] text-leaf uppercase">
         Moments so far
       </p>
       <h1 className="mt-4 text-[clamp(2.5rem,9vw,4.5rem)] leading-[1.1] font-bold tracking-tight">
-        Session history
+        Your timeline
       </h1>
-      <HistoryView />
+      <TimelineView />
     </>
   );
 }
@@ -265,7 +265,9 @@ export function App() {
           <Route index element={<Focus />} />
           <Route path="chests" element={<Chests />} />
           <Route path="inventory" element={<Inventory />} />
-          <Route path="history" element={<History />} />
+          <Route path="timeline" element={<Timeline />} />
+          {/* Old links to the former History tab. */}
+          <Route path="history" element={<Navigate to="/timeline" replace />} />
           <Route path="sync" element={<SyncDiagnostics />} />
         </Route>
         <Route
