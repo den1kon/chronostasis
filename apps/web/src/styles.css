@@ -21,3 +21,9 @@
 [data-quiet-focus]:focus-visible {
   outline: none;
 }
+
+/* Popups take focus themselves when they open (use-modal-dialog.ts); the
+   dialog box needs no focus outline of its own. */
+dialog:focus {
+  outline: none;
+}

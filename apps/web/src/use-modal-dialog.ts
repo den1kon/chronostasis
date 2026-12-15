@@ -15,7 +15,7 @@ function onBackdrop(dialog: HTMLDialogElement, x: number, y: number) {
 }
 
 // Shared behaviour for the app's native modal popups. It opens the <dialog>
-// with showModal() while `open` is true, and closes it on Escape, on `close()`,
+// with showModal() while `open` is true, focuses the dialog itself, and closes it on Escape, on `close()`,
 // or on a press that both starts and ends on the backdrop (a drag that starts
 // inside, such as selecting text, does not close it). The native dialog is
 // closed before onClose runs: while it is open the rest of the page is inert,
@@ -26,7 +26,14 @@ export function useModalDialog(open: boolean, onClose: () => void) {
 
   useEffect(() => {
     const element = ref.current;
-    if (open && element && !element.open) element.showModal();
+    if (open && element && !element.open) {
+      element.showModal();
+      // showModal() focuses the first focusable child (the × button), which
+      // would show a focus ring as soon as the popup opens. Focus the dialog
+      // itself instead: screen readers still announce its title and Tab
+      // still reaches the controls.
+      element.focus();
+    }
   }, [open]);
 
   const close = () => {
@@ -35,6 +42,7 @@ export function useModalDialog(open: boolean, onClose: () => void) {
   };
 
   const dialogProps = {
+    tabIndex: -1,
     onCancel: (event: SyntheticEvent<HTMLDialogElement>) => {
       event.preventDefault();
       close();
