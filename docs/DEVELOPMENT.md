@@ -40,8 +40,7 @@ Compose services:
 
 | Service | Role |
 | --- | --- |
-| `deps-init` | Installs locked workspace dependencies into the shared container volume before application startup. |
-| `db` | Persistent development PostgreSQL; it is reachable only inside the Compose network. |
+| `db` | Persistent development PostgreSQL; it is published on loopback only (`127.0.0.1:${POSTGRES_PORT:-5433}`). |
 | `db-init` | Waits for PostgreSQL, applies migrations, then seeds the catalogue. |
 | `api` | Local Node adapter for the shared authenticated API handlers. |
 | `web` | Vite development server, published on loopback at port 5173, with hot reload and the `/api` proxy. |

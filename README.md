@@ -27,14 +27,13 @@ docker compose up --build -d --wait
 
 Open [http://localhost:5173](http://localhost:5173). Include that origin in `CLERK_AUTHORIZED_PARTIES`. If port 5173 is busy, set `WEB_PORT=5174` and add `http://localhost:5174` to the allowed parties.
 
-Compose starts dependency installation and PostgreSQL first, then migrations/catalogue seeds, the API, and the frontend. Requests flow browser → Vite frontend → `/api` proxy → authenticated Node API → PostgreSQL. Clerk verifies the signed-in user before the API reads or writes that user's record. First-time application-user initialization grants one verified Token of Creation in the same transaction as the user row.
+Compose starts PostgreSQL first, then migrations/catalogue seeds, the API, and the frontend. Requests flow browser → Vite frontend → `/api` proxy → authenticated Node API → PostgreSQL. Clerk verifies the signed-in user before the API reads or writes that user's record. First-time application-user initialization grants one verified Token of Creation in the same transaction as the user row.
 
 ### What Compose runs
 
 | Service | Purpose |
 | --- | --- |
-| `deps-init` | Installs the locked pnpm workspace dependencies before app services start. |
-| `db` | Persistent local PostgreSQL database; its port is not published to the host. |
+| `db` | Persistent local PostgreSQL database; published on loopback only (`127.0.0.1:5433` by default, set `POSTGRES_PORT` to change it). |
 | `db-init` | Waits for PostgreSQL, applies migrations, and seeds the catalogue. |
 | `api` | Node HTTP server for authenticated API routes; reachable inside Compose, not published to the host. |
 | `web` | Vite development server, published on loopback at port 5173; proxies `/api` to `api`. |
