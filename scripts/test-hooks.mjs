@@ -78,6 +78,25 @@ function fixture(t, branch = 'feature/CHR-1234') {
       const result = run('sh', [hook, messagePath]);
       return {...result, message: readFileSync(messagePath, 'utf8')};
     },
+    // Simulates a merge in progress: Git writes MERGE_HEAD while it edits the
+    // message of a real merge commit.
+    startMerge() {
+      git(
+        '-c',
+        'user.name=Hook Test',
+        '-c',
+        'user.email=hooks@example.invalid',
+        'commit',
+        '--allow-empty',
+        '--no-verify',
+        '-m',
+        'fixture',
+      );
+      writeFileSync(
+        join(root, '.git', 'MERGE_HEAD'),
+        `${git('rev-parse', 'HEAD')}\n`,
+      );
+    },
     install(extraEnv = {}) {
       return run(process.execPath, [installer], extraEnv);
     },
@@ -236,12 +255,21 @@ test('does not count comments or text after the scissors line as a body', t => {
   assert.equal(result.message, `[CHR-1234] ${message}`);
 });
 
-test('ignores length for merge subjects', t => {
+test('ignores the rules for a real merge commit', t => {
+  const repo = fixture(t);
+  repo.startMerge();
   const message =
     "Merge branch 'integration' into feature/CHR-1234 with a very long tail that exceeds fifty\n";
-  const result = fixture(t).apply(message);
+  const result = repo.apply(message);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.message, `[CHR-1234] ${message}`);
+});
+
+test('does not exempt a normal commit whose subject starts with Merge', t => {
+  const message = 'Merge the timer pieces\n';
+  const result = fixture(t).apply(message);
+  assert.notEqual(result.status, 0);
+  assert.equal(result.message, message);
 });
 
 for (const [message, expected] of [
@@ -348,11 +376,17 @@ for (const message of [
   });
 }
 
-test('does not duplicate a matching prefix after leading whitespace', t => {
-  const result = fixture(t).apply('  [CHR-1234] normalize tokens\n');
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.message, '  [CHR-1234] normalize tokens\n');
-});
+for (const message of [
+  '  normalize tokens\n',
+  '\tnormalize tokens\n',
+  '  [CHR-1234] normalize tokens\n',
+]) {
+  test(`rejects leading whitespace before the subject: ${JSON.stringify(message)}`, t => {
+    const result = fixture(t).apply(message);
+    assert.notEqual(result.status, 0);
+    assert.equal(result.message, message);
+  });
+}
 
 test('Git invokes the installed hook and records one ticket prefix', t => {
   const repo = fixture(t, 'maintenance/CHR-5');

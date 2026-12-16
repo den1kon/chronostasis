@@ -21,7 +21,9 @@ function keptMessage(text, comment) {
       break;
     if (!line.startsWith(comment)) kept.push(line);
   }
-  return kept.join('\n').trimStart();
+  // Drop only leading blank lines: indentation on the subject itself is kept
+  // so it is validated exactly as Git will record it.
+  return kept.join('\n').replace(/^(?:[ \t]*\n)+/u, '');
 }
 
 function prefixCommit(messagePath) {
@@ -63,11 +65,11 @@ function prefixCommit(messagePath) {
         `The commit subject must use exactly one ${prefix.trim()} prefix matching the branch.`,
       );
     const hasPrefix = content.startsWith(prefix);
-    // Git-generated merge subjects are not checked; the pull request policy
-    // ignores merge commits too.
-    const isMerge = (
-      hasPrefix ? content.slice(prefix.length) : content
-    ).startsWith('Merge ');
+    // Only a real merge commit (Git writes MERGE_HEAD while it edits the
+    // message) is exempt; the pull request policy ignores merge commits too.
+    const isMerge =
+      spawnSync('git', ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])
+        .status === 0;
     if (!isMerge) {
       const kept = keptMessage(text, comment);
       const reasons = validateCommitMessage({
