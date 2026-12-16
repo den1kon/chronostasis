@@ -26,13 +26,15 @@ python3 -m venv .venv
 pnpm hooks:install
 ```
 
-The pre-commit hook checks staged files with the pinned GTS hook. The existing `commit-msg` hook adds or validates the `[CHR-n]` prefix. The installer requires pre-commit to be available before changing Git configuration.
+The pre-commit hook checks staged files with the pinned GTS hook. The existing `commit-msg` hook adds or validates the `[CHR-n]` prefix and enforces the same commit rules as the CI policy check: a lowercase description of at most 50 characters (the prefix does not count), no Conventional Commit prefix, and no message body or trailers. Comment lines and text after the scissors line are ignored, and real merge commits (Git has a merge in progress) are exempt. A subject indented with spaces or tabs is rejected. Both the hook and CI use `scripts/commit-policy.mjs`. The installer requires pre-commit to be available before changing Git configuration.
 
 ## Start the app with Docker Compose
 
 ```sh
-docker compose up --build -d --wait
+pnpm docker:start
 ```
+
+`pnpm docker:start` is `docker compose up --build -d --wait` plus a summary of the web, API health and Postgres addresses.
 
 Open [http://localhost:5173](http://localhost:5173). Browser requests go to the Vite server, which proxies `/api` to the authenticated Node API; the API uses Drizzle to access PostgreSQL.
 
@@ -40,19 +42,32 @@ Compose services:
 
 | Service | Role |
 | --- | --- |
-| `deps-init` | Installs locked workspace dependencies into the shared container volume before application startup. |
-| `db` | Persistent development PostgreSQL; it is reachable only inside the Compose network. |
+| `db` | Persistent development PostgreSQL; it is published on loopback only (`127.0.0.1:${POSTGRES_PORT:-5433}`). |
 | `db-init` | Waits for PostgreSQL, applies migrations, then seeds the catalogue. |
 | `api` | Local Node adapter for the shared authenticated API handlers. |
 | `web` | Vite development server, published on loopback at port 5173, with hot reload and the `/api` proxy. |
 | `db-test`, `test` | Optional isolated PostgreSQL database and Vitest integration runner. |
 | `e2e` | Playwright browser runner using its own Compose project and test database. |
 
+### Helper commands
+
+The helpers always target this repository's Compose project and ignore inherited `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, `COMPOSE_PROFILES`, `COMPOSE_ENV_FILES` and `DATABASE_URL`. They still use your current Docker daemon or context (`DOCKER_HOST`), so check it before `docker:purge` or `db:reset` if you work with remote daemons.
+
+| Command | Effect |
+| --- | --- |
+| `pnpm docker:start` | Builds, starts and waits for the stack, then prints the web URL, the API health URL (through the web proxy; the API is not published), the Postgres connection string and next commands. Ports come from `WEB_PORT` and `POSTGRES_PORT` in the environment or `.env` (defaults 5173 and 5433). |
+| `pnpm docker:stop` | Removes containers and the network; all volumes, including the development database, are kept. |
+| `pnpm docker:logs [service]` | Follows the last 100 log lines of all services or of one named service. Flags and extra arguments are rejected. |
+| `pnpm docker:purge [--yes]` | **Deletes data.** Removes containers, every volume (including the development database and test profiles) and the locally built images after you type `purge`, or with `--yes`. |
+| `pnpm db:reset [--yes]` | **Deletes the development database.** Drops and recreates only the Compose database, re-runs migrations and seeds, and restarts the app after you type `reset`, or with `--yes`. It never reads the host `DATABASE_URL`. |
+
 Stop services with `docker compose down`; the development database volume remains. Use `docker compose down --volumes` only when you want to delete that data. When package manifests or the lockfile change, rebuild with `docker compose up --build -d --wait`.
 
 ## Code and database workflow
 
 The pnpm workspaces are `apps/web` (React/Vite UI), `apps/api` (local Node server), `packages/api` (shared handlers and auth), `packages/contracts` (browser-safe schemas), and `packages/db` (Drizzle schema and persistence). `tests/e2e` contains browser coverage; `scripts` contains verification and hook tooling.
+
+`.superpowers/` is the gitignored home of Playwright state and results (see `playwright.config.ts`). Do not put package-manager caches or other scratch output there; use the system temp directory.
 
 For a database change, edit `packages/db/src/schema.ts`, generate and review an additive migration, update catalogue seeds/repository code if needed, then test against the isolated database:
 
@@ -132,8 +147,12 @@ pnpm verify:all
 
 It runs GTS formatting, lint, typecheck, deployment function typecheck, unit tests, PostgreSQL integration tests, hook tests, authenticated Playwright E2E, and the production build in order. It stops at the first failure and names the check. Integration and E2E need Docker. Authenticated E2E also requires Clerk development settings and a dedicated test account in `.env`; see `.env.example` for the required variable names. `pnpm test:e2e:signed-out` checks only public routes and does not replace the authenticated suite.
 
-The underlying focused commands are `pnpm lint`, `pnpm typecheck`, `pnpm typecheck:deployment`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:hooks`, `pnpm test:e2e`, and `pnpm build`. Run `pnpm format:check` as well when changing JavaScript or TypeScript. There is no Jenkins pipeline yet; a future pipeline can invoke `pnpm verify:all`.
+The underlying focused commands are `pnpm lint`, `pnpm typecheck`, `pnpm typecheck:deployment`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:hooks`, `pnpm test:e2e`, and `pnpm build`. Run `pnpm format:check` as well when changing JavaScript or TypeScript.
+
+## Continuous integration
+
+`.github/workflows/ci.yaml` runs on pull requests into `integration` and `main` with read-only permissions. The `checks` job runs `format:check`, `lint`, `typecheck`, `typecheck:deployment`, `test:unit`, `test:hooks`, `build` and a migration drift check (`pnpm db:generate` must leave `packages/db/drizzle` unchanged). `integration` runs `pnpm test:integration`, and `audit` runs `pnpm audit --prod --audit-level=high` as an advisory check (`continue-on-error`): it reports known vulnerabilities but does not fail the workflow, so do not require it in branch protection. E2E is not part of CI because it needs Clerk secrets; run it locally. For pull requests into `integration`, the `policy` job runs `node scripts/check-pr-policy.mjs`, which checks the `feature|bugfix|maintenance/CHR-N` branch name and that every non-merge commit subject has the branch's ticket prefix, a lowercase description of at most 50 characters, no Conventional Commit prefix and no body. The `policy` job runs the script from the pull request checkout, as the whole workflow does for `pull_request` events, so it is a guard rail rather than a security boundary: protect `.github/` and the policy scripts with required review (for example CODEOWNERS or a branch ruleset). Update the pinned action SHAs deliberately and keep the `# vX.Y.Z` comments.
 
 ## Typical contribution flow
 
-Create the ticket branch (`feature/CHR-123`, `bugfix/CHR-123`, or `maintenance/CHR-123`), install dependencies and hooks, make a focused change with its tests and docs, run `pnpm format:fix` when needed, then run `pnpm verify:all`. Review the resulting diff before staging and commit with the ticket-prefixed subject. Open a PR to `integration` only when explicitly requested and after the local gate passes. Keep implementation changes unstaged until the user confirms the unstaged review is complete.
+Create the ticket branch (`feature/CHR-123`, `bugfix/CHR-123`, or `maintenance/CHR-123`), install dependencies and hooks, make a focused change with its tests and docs, run `pnpm format:fix` when needed, then run `pnpm verify:all`. Review the resulting diff before staging and commit with the ticket-prefixed subject. The pull request template (`.github/pull_request_template.md`) carries the completion checklist. Open a PR to `integration` only when explicitly requested and after the local gate passes. Keep implementation changes unstaged until the user confirms the unstaged review is complete.

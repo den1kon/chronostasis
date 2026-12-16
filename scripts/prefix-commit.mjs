@@ -1,11 +1,29 @@
 import {spawnSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
 
+import {validateCommitMessage} from './commit-policy.mjs';
+
 function git(args, allowMissing = false) {
   const result = spawnSync('git', args, {encoding: 'utf8'});
   if (result.status === 0) return result.stdout.trim();
   if (allowMissing && result.status === 1) return null;
   throw new Error('Unable to read repository configuration.');
+}
+
+// Returns the message text Git will keep: no comment lines and nothing after
+// the scissors line, so editor templates and `commit -v` diffs are ignored.
+function keptMessage(text, comment) {
+  const kept = [];
+  for (const line of text.split(/\r?\n/u)) {
+    if (
+      line === `${comment} ------------------------ >8 ------------------------`
+    )
+      break;
+    if (!line.startsWith(comment)) kept.push(line);
+  }
+  // Drop only leading blank lines: indentation on the subject itself is kept
+  // so it is validated exactly as Git will record it.
+  return kept.join('\n').replace(/^(?:[ \t]*\n)+/u, '');
 }
 
 function prefixCommit(messagePath) {
@@ -42,19 +60,26 @@ function prefixCommit(messagePath) {
 
     const prefix = `[${ticket}] `;
     const content = subject.trimStart();
-    if (content.startsWith('[')) {
-      if (!content.startsWith(prefix))
-        throw new Error(
-          `The commit subject must use exactly one ${prefix.trim()} prefix matching the branch.`,
-        );
-      const description = content.slice(prefix.length);
-      if (!description.trim() || description.trimStart().startsWith('[')) {
-        throw new Error(
-          'The commit subject must have one ticket prefix and a non-empty description.',
-        );
-      }
-      return;
+    if (content.startsWith('[') && !content.startsWith(prefix))
+      throw new Error(
+        `The commit subject must use exactly one ${prefix.trim()} prefix matching the branch.`,
+      );
+    const hasPrefix = content.startsWith(prefix);
+    // Only a real merge commit (Git writes MERGE_HEAD while it edits the
+    // message) is exempt; the pull request policy ignores merge commits too.
+    const isMerge =
+      spawnSync('git', ['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'])
+        .status === 0;
+    if (!isMerge) {
+      const kept = keptMessage(text, comment);
+      const reasons = validateCommitMessage({
+        ticket,
+        message: hasPrefix ? kept : prefix + kept,
+      });
+      if (reasons.length > 0)
+        throw new Error(`Commit message rejected: ${reasons.join(' ')}`);
     }
+    if (hasPrefix) return;
 
     // Inserting at a single offset preserves comments, body, line endings,
     // and the absence of a trailing newline byte-for-byte.

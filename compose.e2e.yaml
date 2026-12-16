@@ -1,7 +1,7 @@
 services:
   e2e:
     profiles: [e2e]
-    image: chronostasis-e2e:chr-5
+    image: chronostasis-e2e:local
     build:
       context: .
       dockerfile: Dockerfile.e2e

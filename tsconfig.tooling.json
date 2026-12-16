@@ -20,6 +20,7 @@
     "vitest.integration.config.ts",
     "playwright.config.ts",
     "tests/e2e/**/*.ts",
-    "scripts/**/*.test.ts"
+    "scripts/**/*.test.ts",
+    "scripts/docker/test-support.ts"
   ]
 }
