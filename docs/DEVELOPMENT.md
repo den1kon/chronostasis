@@ -26,7 +26,7 @@ python3 -m venv .venv
 pnpm hooks:install
 ```
 
-The pre-commit hook checks staged files with the pinned GTS hook. The existing `commit-msg` hook adds or validates the `[CHR-n]` prefix. The installer requires pre-commit to be available before changing Git configuration.
+The pre-commit hook checks staged files with the pinned GTS hook. The existing `commit-msg` hook adds or validates the `[CHR-n]` prefix and enforces the same commit rules as the CI policy check: a lowercase description of at most 50 characters (the prefix does not count), no Conventional Commit prefix, and no message body or trailers. Comment lines and text after the scissors line are ignored, and Git-generated `Merge` subjects are exempt. Both the hook and CI use `scripts/commit-policy.mjs`. The installer requires pre-commit to be available before changing Git configuration.
 
 ## Start the app with Docker Compose
 

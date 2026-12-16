@@ -6,7 +6,8 @@
   Do not invent a ticket ID or implement ticket work on `main`.
 - Prefix every commit subject with the ticket ID in square brackets,
   followed by a space, for example `[CHR-1234] `.
-- Keep the complete subject, including the ticket prefix, within 36 characters.
+- Keep the description after the ticket prefix within 50 characters; the
+  prefix does not count.
 - Start the description after the prefix with a lowercase imperative verb.
 - Do not use Conventional Commit prefixes such as `feat:`, `fix:`, or `chore:`.
 - Let the existing hook add the ticket prefix when appropriate; verify the
@@ -19,6 +20,8 @@
   work.
 - Use only a commit subject; do not add a commit-message body. The user writes
   commit descriptions.
+  This includes trailers such as `Co-Authored-By`; the commit-msg hook and the
+  CI policy check reject them.
 - Do not create or open a pull request unless the user explicitly requests it.
 - Use `integration` as the default base branch for ticket branches and pull
   requests unless the user explicitly specifies another base branch.
