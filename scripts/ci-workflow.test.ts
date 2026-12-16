@@ -7,6 +7,26 @@ const workflow = readFileSync(
   'utf8',
 );
 
+// Returns the text of every `run:` step, including block scalars, by
+// indentation, so untrusted expressions inside shell text can be detected.
+function runScripts() {
+  const lines = workflow.split('\n');
+  const scripts: string[] = [];
+  lines.forEach((line, index) => {
+    const match = /^(\s*(?:-\s+)?)run:(.*)$/u.exec(line);
+    if (!match) return;
+    const indent = (match[1] ?? '').length;
+    const body = [match[2] ?? ''];
+    for (const next of lines.slice(index + 1)) {
+      const nextIndent = /^\s*/u.exec(next)?.[0].length ?? 0;
+      if (next.trim() && nextIndent <= indent) break;
+      body.push(next);
+    }
+    scripts.push(body.join('\n'));
+  });
+  return scripts;
+}
+
 describe('CI workflow', () => {
   test('runs for pull requests into integration and main', () => {
     expect(workflow).toMatch(
@@ -36,6 +56,12 @@ describe('CI workflow', () => {
 
   test('does not run E2E', () => {
     expect(workflow).not.toContain('test:e2e');
+  });
+
+  test('runs the PR policy check with refs passed only through env', () => {
+    expect(workflow).toContain('node scripts/check-pr-policy.mjs');
+    for (const script of runScripts())
+      expect(script).not.toMatch(/github\.(head|base)_ref/u);
   });
 
   test('pins every action to a full commit SHA', () => {

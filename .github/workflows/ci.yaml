@@ -63,3 +63,21 @@ jobs:
         with:
           node-version: 24.20.0
       - run: pnpm audit --prod --audit-level=high
+
+  policy:
+    if: github.base_ref == 'integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+      # Refs reach the script only through env, never through the shell text.
+      - run: node scripts/check-pr-policy.mjs
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
