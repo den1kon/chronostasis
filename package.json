@@ -22,6 +22,8 @@
     "hooks:install": "node scripts/install-hooks.mjs",
     "build": "corepack pnpm --filter @chronostasis/web build",
     "docker:start": "node scripts/docker/start.mjs",
+    "docker:stop": "node scripts/docker/stop.mjs",
+    "docker:logs": "node scripts/docker/logs.mjs",
     "db:generate": "pnpm --filter @chronostasis/db db:generate",
     "db:migrate": "pnpm --filter @chronostasis/db db:migrate",
     "db:seed": "pnpm --filter @chronostasis/db db:seed",

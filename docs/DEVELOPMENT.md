@@ -54,6 +54,8 @@ Compose services:
 | Command | Effect |
 | --- | --- |
 | `pnpm docker:start` | Builds, starts and waits for the stack, then prints the web URL, the API health URL (through the web proxy; the API is not published), the Postgres connection string and next commands. Ports come from `WEB_PORT` and `POSTGRES_PORT` in the environment or `.env` (defaults 5173 and 5433). |
+| `pnpm docker:stop` | Removes containers and the network; all volumes, including the development database, are kept. |
+| `pnpm docker:logs [service]` | Follows the last 100 log lines of all services or of one named service. Flags and extra arguments are rejected. |
 
 Stop services with `docker compose down`; the development database volume remains. Use `docker compose down --volumes` only when you want to delete that data. When package manifests or the lockfile change, rebuild with `docker compose up --build -d --wait`.
 
