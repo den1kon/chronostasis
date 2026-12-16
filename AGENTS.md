@@ -120,3 +120,8 @@
 - Prefer recoverable operations such as `git reset --soft` followed by
   recommitting or amending. Never rewrite user-created commits or commits
   already pushed to `origin`.
+
+## Local storage
+
+- Put caches and scratch output in the system temp directory, never in the repo.
+  Keep any artifact worth keeping in a gitignored folder with a stated purpose.

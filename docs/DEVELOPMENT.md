@@ -54,6 +54,8 @@ Stop services with `docker compose down`; the development database volume remain
 
 The pnpm workspaces are `apps/web` (React/Vite UI), `apps/api` (local Node server), `packages/api` (shared handlers and auth), `packages/contracts` (browser-safe schemas), and `packages/db` (Drizzle schema and persistence). `tests/e2e` contains browser coverage; `scripts` contains verification and hook tooling.
 
+`.superpowers/` is the gitignored home of Playwright state and results (see `playwright.config.ts`). Do not put package-manager caches or other scratch output there; use the system temp directory.
+
 For a database change, edit `packages/db/src/schema.ts`, generate and review an additive migration, update catalogue seeds/repository code if needed, then test against the isolated database:
 
 ```sh
