@@ -25,6 +25,7 @@
     "docker:stop": "node scripts/docker/stop.mjs",
     "docker:logs": "node scripts/docker/logs.mjs",
     "docker:purge": "node scripts/docker/purge.mjs",
+    "db:reset": "node scripts/docker/db-reset.mjs",
     "db:generate": "pnpm --filter @chronostasis/db db:generate",
     "db:migrate": "pnpm --filter @chronostasis/db db:migrate",
     "db:seed": "pnpm --filter @chronostasis/db db:seed",

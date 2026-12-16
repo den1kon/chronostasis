@@ -57,6 +57,7 @@ Compose services:
 | `pnpm docker:stop` | Removes containers and the network; all volumes, including the development database, are kept. |
 | `pnpm docker:logs [service]` | Follows the last 100 log lines of all services or of one named service. Flags and extra arguments are rejected. |
 | `pnpm docker:purge [--yes]` | **Deletes data.** Removes containers, every volume (including the development database and test profiles) and the locally built images after you type `purge`, or with `--yes`. |
+| `pnpm db:reset [--yes]` | **Deletes the development database.** Drops and recreates only the Compose database, re-runs migrations and seeds, and restarts the app after you type `reset`, or with `--yes`. It never reads the host `DATABASE_URL`. |
 
 Stop services with `docker compose down`; the development database volume remains. Use `docker compose down --volumes` only when you want to delete that data. When package manifests or the lockfile change, rebuild with `docker compose up --build -d --wait`.
 
