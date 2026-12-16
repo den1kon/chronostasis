@@ -1,7 +1,7 @@
 name: chronostasis
 
 x-app: &app
-  image: chronostasis-dev:chr-5
+  image: chronostasis-dev:local
   build:
     context: .
     dockerfile: Dockerfile.dev
