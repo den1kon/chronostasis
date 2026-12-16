@@ -46,3 +46,16 @@ test('rejects unknown arguments without a docker call', () => {
   expect(result.status).toBe(2);
   expect(docker.calls()).toEqual([]);
 });
+
+test('ignores inherited Compose project selectors', () => {
+  const docker = dockerFixture();
+  const result = docker.run('purge.mjs', ['--yes'], {
+    COMPOSE_PROJECT_NAME: 'other',
+    COMPOSE_FILE: '/elsewhere/compose.yaml',
+    COMPOSE_PROFILES: 'x',
+    COMPOSE_ENV_FILES: '/elsewhere/.env',
+  });
+  expect(result.status).toBe(0);
+  expect(docker.calls()).toHaveLength(3);
+  for (const call of docker.calls()) expect(call).not.toContain('leaked');
+});

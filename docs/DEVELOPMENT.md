@@ -51,6 +51,8 @@ Compose services:
 
 ### Helper commands
 
+The helpers always target this repository's Compose project and ignore inherited `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, `COMPOSE_PROFILES`, `COMPOSE_ENV_FILES` and `DATABASE_URL`. They still use your current Docker daemon or context (`DOCKER_HOST`), so check it before `docker:purge` or `db:reset` if you work with remote daemons.
+
 | Command | Effect |
 | --- | --- |
 | `pnpm docker:start` | Builds, starts and waits for the stack, then prints the web URL, the API health URL (through the web proxy; the API is not published), the Postgres connection string and next commands. Ports come from `WEB_PORT` and `POSTGRES_PORT` in the environment or `.env` (defaults 5173 and 5433). |

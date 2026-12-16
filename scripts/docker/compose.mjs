@@ -8,7 +8,9 @@ import {parseEnv} from 'node:util';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // Builds the environment for Docker: the shell wins over `.env`, and the host
-// DATABASE_URL is dropped so helpers can never aim at another database.
+// DATABASE_URL and Compose project selectors are dropped so helpers can never
+// aim at another database or project. DOCKER_HOST/context are kept on purpose:
+// remote or VM-based daemons (for example Colima) need them.
 export function composeEnvironment() {
   const env = {...process.env};
   const file = resolve(root, '.env');
@@ -20,6 +22,15 @@ export function composeEnvironment() {
     }
   }
   delete env['DATABASE_URL'];
+  // Inherited selectors could point destructive commands at another project.
+  for (const name of [
+    'COMPOSE_FILE',
+    'COMPOSE_PROJECT_NAME',
+    'COMPOSE_PROFILES',
+    'COMPOSE_ENV_FILES',
+    'COMPOSE_PATH_SEPARATOR',
+  ])
+    delete env[name];
   return env;
 }
 

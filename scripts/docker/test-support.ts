@@ -27,6 +27,9 @@ export function dockerFixture() {
     `#!/bin/sh
 echo "$*" >> "$DOCKER_LOG"
 if [ -n "\${DATABASE_URL+x}" ]; then echo "DATABASE_URL leaked" >> "$DOCKER_LOG"; fi
+for name in COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_ENV_FILES COMPOSE_PATH_SEPARATOR; do
+  if [ -n "$(printenv "$name")" ]; then echo "$name leaked" >> "$DOCKER_LOG"; fi
+done
 if [ -n "$DOCKER_FAIL_ON" ]; then
   case " $* " in *" $DOCKER_FAIL_ON "*) exit 1;; esac
 fi
