@@ -54,6 +54,12 @@ describe('CI workflow', () => {
     expect(workflow).toContain(command);
   });
 
+  test('keeps the audit job advisory', () => {
+    expect(workflow).toMatch(
+      /\n {2}audit:\n(?: {4}[^\n]*\n)*? {4}continue-on-error: true\n/u,
+    );
+  });
+
   test('does not run E2E', () => {
     expect(workflow).not.toContain('test:e2e');
   });
