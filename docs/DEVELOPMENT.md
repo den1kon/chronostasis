@@ -31,8 +31,10 @@ The pre-commit hook checks staged files with the pinned GTS hook. The existing `
 ## Start the app with Docker Compose
 
 ```sh
-docker compose up --build -d --wait
+pnpm docker:start
 ```
+
+`pnpm docker:start` is `docker compose up --build -d --wait` plus a summary of the web, API health and Postgres addresses.
 
 Open [http://localhost:5173](http://localhost:5173). Browser requests go to the Vite server, which proxies `/api` to the authenticated Node API; the API uses Drizzle to access PostgreSQL.
 
@@ -46,6 +48,12 @@ Compose services:
 | `web` | Vite development server, published on loopback at port 5173, with hot reload and the `/api` proxy. |
 | `db-test`, `test` | Optional isolated PostgreSQL database and Vitest integration runner. |
 | `e2e` | Playwright browser runner using its own Compose project and test database. |
+
+### Helper commands
+
+| Command | Effect |
+| --- | --- |
+| `pnpm docker:start` | Builds, starts and waits for the stack, then prints the web URL, the API health URL (through the web proxy; the API is not published), the Postgres connection string and next commands. Ports come from `WEB_PORT` and `POSTGRES_PORT` in the environment or `.env` (defaults 5173 and 5433). |
 
 Stop services with `docker compose down`; the development database volume remains. Use `docker compose down --volumes` only when you want to delete that data. When package manifests or the lockfile change, rebuild with `docker compose up --build -d --wait`.
 

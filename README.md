@@ -22,8 +22,10 @@ You need Docker with Compose and a Clerk **development** application. Copy the e
 
 ```sh
 cp -n .env.example .env
-docker compose up --build -d --wait
+pnpm docker:start
 ```
+
+`pnpm docker:start` runs `docker compose up --build -d --wait` and prints the web, API health and Postgres addresses. See the helper command table in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#helper-commands).
 
 Open [http://localhost:5173](http://localhost:5173). Include that origin in `CLERK_AUTHORIZED_PARTIES`. If port 5173 is busy, set `WEB_PORT=5174` and add `http://localhost:5174` to the allowed parties.
 
