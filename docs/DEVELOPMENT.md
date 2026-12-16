@@ -145,7 +145,11 @@ pnpm verify:all
 
 It runs GTS formatting, lint, typecheck, deployment function typecheck, unit tests, PostgreSQL integration tests, hook tests, authenticated Playwright E2E, and the production build in order. It stops at the first failure and names the check. Integration and E2E need Docker. Authenticated E2E also requires Clerk development settings and a dedicated test account in `.env`; see `.env.example` for the required variable names. `pnpm test:e2e:signed-out` checks only public routes and does not replace the authenticated suite.
 
-The underlying focused commands are `pnpm lint`, `pnpm typecheck`, `pnpm typecheck:deployment`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:hooks`, `pnpm test:e2e`, and `pnpm build`. Run `pnpm format:check` as well when changing JavaScript or TypeScript. There is no Jenkins pipeline yet; a future pipeline can invoke `pnpm verify:all`.
+The underlying focused commands are `pnpm lint`, `pnpm typecheck`, `pnpm typecheck:deployment`, `pnpm test:unit`, `pnpm test:integration`, `pnpm test:hooks`, `pnpm test:e2e`, and `pnpm build`. Run `pnpm format:check` as well when changing JavaScript or TypeScript.
+
+## Continuous integration
+
+`.github/workflows/ci.yaml` runs on pull requests into `integration` and `main` with read-only permissions. The `checks` job runs `format:check`, `lint`, `typecheck`, `typecheck:deployment`, `test:unit`, `test:hooks`, `build` and a migration drift check (`pnpm db:generate` must leave `packages/db/drizzle` unchanged). `integration` runs `pnpm test:integration`, and `audit` runs `pnpm audit --prod --audit-level=high`. E2E is not part of CI because it needs Clerk secrets; run it locally. Update the pinned action SHAs deliberately and keep the `# vX.Y.Z` comments.
 
 ## Typical contribution flow
 
